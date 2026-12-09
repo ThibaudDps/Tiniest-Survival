@@ -1,0 +1,24 @@
+# Backlog
+
+## Prochaines étapes
+- [ ] **Métal et or** : décider leur usage (crafts élaborés, maisons solides, armes ?), puis les coder.
+- [ ] **Parcelles riches** : leur donner une terre plus sombre en plus des particules dorées.
+- [ ] **Bouteilles-cartes** (canne fine) → spots de plongée et trésors sous-marins.
+- [ ] **Exploration sous-marine** : trésors, objets.
+- [ ] **Système de mort** (aujourd'hui écran noir) ; réplique rare « WASTED » déjà prévue.
+- [ ] Héros redessiné en 8×8.
+- [ ] Tester sur téléphone : son de la voix (hauteur, volume), lisibilité de la police réduite, fréquence des particules dorées sur un grand champ.
+- [ ] Sortir le carnet de répliques dans un fichier séparé (`lines.js`) pour l'éditer sans toucher au code.
+
+## Pistes à creuser
+- **Soif** + noix de coco comme gourde.
+- **Voyage d'île en île** façon Stranded Deep.
+- **Grottes** (le héros refuse d'y entrer ; s'il y est forcé : « Je l'avais dit. »).
+- **Cascades** (répliques déjà écrites).
+- **Arc** (réplique Skyrim prête).
+
+## Abandonné
+- Usure des outils de base (remplacée par base permanente + améliorations).
+- Améliorations limitées dans le temps (remplacé par l'usure à l'usage).
+- Ralentir les outils de base pour valoriser les améliorations.
+- Ramasser du bois sur les souches à la main.

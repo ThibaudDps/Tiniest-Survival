@@ -1,0 +1,39 @@
+# Le héros — ton et répliques
+
+Les répliques sont stockées dans le jeu (`SAY_LINES`, chercher `RÉPLIQUES DU HÉROS`). Ce document fixe **comment** les écrire.
+
+## Le personnage
+- Le **cliché du héros de survie** : gros dur, voix à la Schwarzenegger, persuadé d'être un conquérant.
+- Il mesure 8 pixels dans un monde cozy. **Le monde ne lui répond jamais** : l'arbre, le poisson, la poule restent muets. Ce silence rend ses grandes déclarations ridicules.
+- Il est parfois lucide sur le fait d'être dans un jeu (4ᵉ mur).
+
+## Le ton
+- **Bas du front mais réfléchi.** Jamais vulgaire. Pas de gros mots : des faux jurons (« zut ») ou une fin coupée (« une flèche dans le c… »).
+- **Références détournées, jamais citées telles quelles.** On commence comme l'original, on finit autrement (« Impossible de dormir, il y a un monstre dans le coin. Moi. »).
+- Références : Minecraft, Zelda, Dark Souls, Skyrim, Stardew Valley, The Forest, Don't Starve, Subnautica, Terminator, Pokémon, Jak and Daxter… Garder les plus iconiques ; une référence trop pointue vieillit mal.
+- Dosage : environ **1 réplique sur 6** en référence, **1 sur 5** qui casse le 4ᵉ mur. Au-delà, ça devient un recueil de mèmes.
+
+## Règles d'écriture
+- **32 caractères max par ligne, 2 lignes max.** Sinon le jeu passe en police plus petite (repli, pas une règle).
+- ≤ 6 mots : une seule ligne. Au-delà, coupure automatique, de préférence après un point ou une virgule.
+- `|` force le retour à la ligne.
+- `!` en tête : réplique **rare** (≈ 1 fois sur 8).
+- `{n}` : numéro du jour (situation `dawn`).
+- Toujours écrire la version **FR et EN**. L'anglais n'est pas une traduction mot à mot : il garde la blague.
+
+## Modes de déclenchement
+| Mode | Quand |
+|---|---|
+| `refus` | À chaque fois (le joueur a besoin du retour). |
+| `action` | 1 action sur 3 max, 12 s entre deux répliques, ~90 s avant de reparler de la même action. |
+| `situation` | Quand elle arrive, avec une pause propre (`cd`, en secondes). |
+| `chance: 0.6` | Ne parle que 6 fois sur 10. |
+
+## Situations branchées
+Refus : arbre, souche, sac plein · Actions : couper, miner, pêcher, feu, craft, construire, labourer, parcelle riche, cuisiner, baies, noix de coco, coquillage, blé · Situations : nouvel objet, nuit, pluie, froid, nage, apnée, faim, coucher, réveil, lapin, poule, nouveau jour, bord de carte, longue marche, inactivité, nouvelle partie, évanouissement, moments calmes (selon le lieu), cinématique.
+
+**Dans le carnet, pas encore branché :** grottes, cascades (ces lieux n'existent pas encore).
+
+## Écartées (à ne pas réintroduire)
+- Références à « Inachevés » (Orelsan/Gringe) : c'était un test.
+- « Je suis un survivant, pas un spéléologue », « Règle n°1 : ne jamais creuser tout droit », Lunker, Fallout 4, références Dark Souls en trop (mimic, « VOUS ÊTES MORT »).
