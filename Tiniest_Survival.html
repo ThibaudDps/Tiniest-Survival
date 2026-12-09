@@ -92,6 +92,28 @@ const PAL = {
    Pour ajouter une situation : ajoute une entrée ici, puis demande-moi de
    brancher son déclencheur dans le code.
    ===================================================================== */
+/* ---------------------------------------------------------------------
+   PREMIER CONTACT — avant ça, le héros ne dit RIEN (silence total).
+   Il parle pour la première fois au premier déclencheur qui arrive, une seule
+   fois par partie : chaque script est une suite de répliques, jouées l'une
+   après l'autre, l'ATH s'efface et il se tourne vers le joueur. Ensuite, toutes
+   les autres répliques (SAY_LINES) s'activent. 'frame' = phrases de cadrage
+   ajoutées à la fin de chaque script.
+   --------------------------------------------------------------------- */
+const CONTACT = {
+  hands:    { fr: ['Tu tapes un arbre à mains nues.', 'Évidemment.|T’as joué à Minecraft, toi.', 'Bon, je me permets d’intervenir.', 'Les troncs par terre, ça se ramasse.|Les arbres, c’est à la hache.'],
+              en: ['You’re punching a tree. Bare-handed.', 'Of course.|You’ve played Minecraft.', 'Okay, allow me to step in.', 'Logs on the ground, you pick up.|Trees take an axe.'] },
+  hero:     { fr: ['Quoi ?', 'Ça fait plusieurs fois que tu me tapes.|Qu’est-ce qui se passe ?', 'Bah ouais, je parle.|Tu pensais que t’étais tout seul ?'],
+              en: ['What?', 'You keep poking me.|What’s going on?', 'Yeah, I talk.|Thought you were alone?'] },
+  fireFast: { fr: ['Eh ben dis donc.|T’as été rapide.', 'Bah ouais, je parle.|Tu t’attendais à quoi ?'], en: ['Well, look at that.|That was quick.', 'Yeah, I talk.|What did you expect?'] },
+  fireSlow: { fr: ['J’ai cru que tu y arriverais pas.', 'Ah oui, je parle.|Tu t’attendais à quoi ?'], en: ['I thought you’d never make it.', 'Oh yeah, I talk.|What did you expect?'] },
+  cine:     { fr: ['Ouais, c’est vrai que c’est beau, hein.', '…', 'Ah oui, je parle.|Tu t’attendais à quoi ?'], en: ['Yeah, it’s pretty, huh.', '…', 'Oh yeah, I talk.|What did you expect?'] },
+  net:      { fr: ['Tu te débrouilles bien, en fait.', 'J’osais pas te déranger.'], en: ['You’re doing alright, actually.', 'I didn’t want to bother you.'] },
+  frame:    { fr: ['Je sais, t’en as fait mille,|des jeux comme ça.', 'Mais ici, ça marche pas pareil.|Et puis moi, je suis là.'],
+              en: ['I know, you’ve played a thousand|games like this.', 'But it works differently here.|And I’m here.'] },
+};
+const CONTACT_RULES = { handsHits: 8, handsWindow: 20, heroTaps: 3, heroWindow: 5, fireFast: 180, cineWait: 150, net: 360 };   // seuils (coups, secondes)
+
 const SAY_LINES = {
   // ---- refus (sans outil) ----
   hands:  { mode: 'refus', fr: ['Frapper un arbre ?|Tu me prends pour qui ?', 'À mains nues ? Un arbre ?|Sérieux ?', 'Il me faut une hache.|Je suis pas un castor.'],
@@ -1391,7 +1413,7 @@ const CINE = { calm: 0, k: 0, a: 0, ox: 0, oy: 0, WAIT: 12,
   },
   say() { if (Math.random() < 0.6) Say.event('cine'); if (Say.t <= 0) this.spot(); },   // cutscene starts: mostly a cutscene line, else one about the spot
   update(dt) {
-    const busy = P.moving || P.act > 0 || Fishing.st || BAG.open || Build.on || P.sleeping || G.faint || MapUI.open || SkyMenu.k > 0 || Title.open || Build.carry;
+    const busy = Contact.on || P.moving || P.act > 0 || Fishing.st || BAG.open || Build.on || P.sleeping || G.faint || MapUI.open || SkyMenu.k > 0 || Title.open || Build.carry;
     if (busy) this.calm = 0; else this.calm += dt;
     const on = this.calm > this.WAIT;
     if (this.calm >= 5 && this.calm - dt < 5) this.spot();   // standing still a few seconds: a calm moment
@@ -1479,10 +1501,29 @@ function sayWrap(str) {   // balanced lines: a short sentence (≤ 6 words) stay
   }
   return out;
 }
+const Contact = { on: false, q: [], gap: 0, hits: [], taps: [],
+  met() { return !!G.known.met; },
+  start(id) {   // the first time he speaks: a short scene, then he talks for the rest of the game
+    if (this.met() || this.on || G.faint || P.sleeping) return;
+    const S = CONTACT[id], F = CONTACT.frame; if (!S) return;
+    this.on = true; this.q = [...(S[LANG] || S.fr), ...(F[LANG] || F.fr)]; this.gap = 0.6; Say.t = 0;
+    Fishing.st = 0; Bag.close(); P.dir = 0; P.fx = 0; P.fy = 1;   // he turns toward the player
+  },
+  update(dt) {
+    if (!this.on) { this.watch(dt); return; }
+    if (Say.t > 0) return; this.gap -= dt; if (this.gap > 0) return;
+    if (this.q.length) { Say.line(this.q.shift()); this.gap = 0.5; }
+    else { this.on = false; G.known.met = 1; Say.lastAt = G.clock; save(); }
+  },
+  watch(dt) { if (this.met()) return; if (G.clock > CONTACT_RULES.net) this.start('net'); if (CINE.calm > CONTACT_RULES.cineWait) this.start('cine'); },
+  handHit() { const n = G.clock; this.hits = this.hits.filter(t => n - t < CONTACT_RULES.handsWindow); this.hits.push(n); if (this.hits.length >= CONTACT_RULES.handsHits) this.start('hands'); },
+  heroTap() { const n = G.clock; this.taps = this.taps.filter(t => n - t < CONTACT_RULES.heroWindow); this.taps.push(n); if (this.taps.length >= CONTACT_RULES.heroTaps) this.start('hero'); },
+  fire() { this.start(G.clock < CONTACT_RULES.fireFast ? 'fireFast' : 'fireSlow'); },
+};
 const Say = { ls: [], n: 0, t: 0, d: 0, cd: {},   // the hero talks: typed out just over his head, same font and size as the tips
   count: 0, lastAt: -99, last: {},
   event(id, vars) {   // a moment that may get a line (rules in SAY_LINES)
-    const S = SAY_LINES[id]; if (!S || this.t > 0 || G.paused || P.sleeping && id !== 'sleep') return;
+    const S = SAY_LINES[id]; if (!S || !Contact.met() || Contact.on || this.t > 0 || G.paused || P.sleeping && id !== 'sleep') return;   // silent until the first contact
     const mode = S.mode || 'situation', now = G.clock;
     if (mode === 'refus') { if (now < (this.cd[id] || 0)) return; }
     else { if (now - this.lastAt < 12 || now < (this.cd[id] || 0)) return;
@@ -1514,7 +1555,7 @@ const Say = { ls: [], n: 0, t: 0, d: 0, cd: {},   // the hero talks: typed out j
     for (const a of Fauna.list) { if (a.type !== 'rabbit' && a.type !== 'chicken') continue; if (Math.hypot(a.x - P.x, a.y - P.y) < 26) { this.event(a.type === 'rabbit' ? 'rabbit' : 'hen'); break; } }
   },
   line(str) { this.small = 0; this.ls = sayWrap(str); if (this.ls.length > 2 && TXT.k > 1) { TXT.k--; const l2 = sayWrap(str); TXT.k++; if (l2.length < this.ls.length) { this.ls = l2; this.small = 1; } } this.n = this.ls.join('').length; this.d = 1.4 + this.n / 38 + this.n * 0.04; this.t = this.d; this.typed = 0; },
-  update(dt) { this.watch(dt); if (this.t <= 0) return; this.t -= dt;
+  update(dt) { this.watch(dt); Contact.update(dt); if (this.t <= 0) return; this.t -= dt;
     const shown = Math.min(this.n, Math.floor((this.d - this.t) * 38)), all = this.ls.join('');   // a deep little voice blip every couple of letters
     while (this.typed < shown) { const ch = all[this.typed++]; if (this.typed % 2 === 0 && /[a-zA-Zà-ÿ0-9]/.test(ch)) Snd.blip(); } },
   draw(h) { if (this.t <= 0 || !this.ls.length) return; if (this.small) TXT.k--; try { this.draw0(h); } finally { if (this.small) TXT.k++; } },
@@ -2010,7 +2051,7 @@ function chopTree(e) {
   const d = e.def, b = XP.bonus('wood');
   if (e.hp <= 1 && Inv.room('wood') <= 0) { Inv.refuse(); e.shake = 0.22; return; }   // won't fell a tree you can't carry
   const up = Tools.has('axe2'), axe = up || Tools.has('axe');
-  if (!axe) { e.shake = 0.12; actStart('reach', 0.3); Say.event('hands'); return; }   // no axe: he refuses to punch a tree
+  if (!axe) { e.shake = 0.12; actStart('reach', 0.3); Contact.handHit(); Say.event('hands'); return; }   // no axe: he refuses to punch a tree
   Snd.sfx('chop'); e.hp -= up ? 3 : 2; if (up) { Tools.wear('axe2'); goldFx(e.x, e.y - 5, 3); } e.shake = 0.22; actStart('swing', 0.32); G.needs.stamina = Math.max(0, G.needs.stamina - 1.5);
   burst(e.x, e.y - 5, 3, PC_LEAF); XP.gain('wood', 1);
   if (e.hp <= 0) {
@@ -2103,7 +2144,7 @@ function cookIndex(e) {
 function startCook(e) { const i = cookIndex(e); if (i < 0) return; Inv.take(COOK[i].from, COOK[i].n); if (COOK[i].also) Inv.take(COOK[i].also[0], COOK[i].also[1]); e.cook = i; e.ct = 0; actStart('reach', 0.3); }
 function fuelFire(e) {
   Inv.take('wood', 1); const was = e.fuel > 0; e.fuel = Math.min(e.def.fuelMax, e.fuel + e.def.fuelPer); actStart('reach', 0.3);
-  burst(e.x, e.y - 2, 6, PC_EMBER); if (!was) { G.stats.firesLit++; Camps.discover(e); } Say.event('fire');
+  burst(e.x, e.y - 2, 6, PC_EMBER); if (!was) { G.stats.firesLit++; Camps.discover(e); if (G.stats.firesLit === 1) Contact.fire(); } Say.event('fire');
 }
 function buildBed(e) { for (const k in BED_COST) Inv.take(k, BED_COST[k]); e.st = 1; G.stats.beds++; actStart('reach', 0.4); burst(e.x, e.y - 1, 10, PC_WHEAT); XP.gain('craft', 6); }
 
@@ -2480,6 +2521,7 @@ function update(dt) {
     const hud = bagTap(), busy = !hud && G.cool > 0 && !Build.on && !Fishing.st && performance.now() - (Input.tapT || 0) < 600;
     if (!busy) Input.tap = false;   // hands busy (a swing in progress): a world tap waits a moment instead of being lost
     if (!hud && !busy) {
+      { const wx = CAM.l + Input.tx * dprUsed / scale, wy = CAM.t + Input.ty * dprUsed / scale; if (Math.abs(wx - P.x) < 6 && wy > P.y - 12 && wy < P.y + 3) Contact.heroTap(); }   // poking the hero
       if (Build.on) Build.tap();
       else if (Fishing.st) Fishing.tap();
       else if (G.cool <= 0 && !P.sleeping && !G.faint && (G.tapAnimal = Fauna.hit(CAM.l + Input.tx * dprUsed / scale, CAM.t + Input.ty * dprUsed / scale))) { Fauna.tap(G.tapAnimal); G.cool = 0.3; }
@@ -3186,7 +3228,8 @@ const SkyMenu = {
 let atlasW;   // a pale copy of the atlas: icons drawn on the night sky
 function drawHUD() {   // the whole HUD, then the cinematic fade over it; the hero's lines stay on top
   drawHUD0(); const h = hctx;
-  if (CINE.k > 0) { h.save(); h.setTransform(1, 0, 0, 1, 0, 0); h.globalCompositeOperation = 'destination-out'; h.globalAlpha = easeIO(CINE.k); h.fillRect(0, 0, h.canvas.width, h.canvas.height); h.restore(); }
+  const fadeK = Math.max(CINE.k, Contact.on ? 0.85 : 0);
+  if (fadeK > 0) { h.save(); h.setTransform(1, 0, 0, 1, 0, 0); h.globalCompositeOperation = 'destination-out'; h.globalAlpha = easeIO(fadeK); h.fillRect(0, 0, h.canvas.width, h.canvas.height); h.restore(); }
   if (!Title.open && !MapUI.open && SkyMenu.k < 1) Say.draw(h);   // also while lying down: the bedtime line shows
 }
 function drawHUD0() {
@@ -3448,7 +3491,7 @@ async function boot() {
   Time.update(0);
   CAM.x = P.x; CAM.y = P.y - 3;
   Post.init(); resize();
-  window.__ts = { Say, CINE, low: () => [lowW, lowH], textPx: s => text(document.createElement('canvas').getContext('2d'), s, 0, -99, 0), SkyMenu, WCache, hiddenEnt, flatBox, dpr: () => dprUsed, terrAt, isWater, floorAt, rebuildCover, fpBox, FLOOR, wgrid, findStair, carveStair, stairBox, CLIFF0, sc: () => scale, hgt, terr, GWv: GW, LV, CLIFF, RAMP, RELIEF, lvAt, nearCliff, mineRock, text, textW, buildTTFAtlas, TXT, setLang, L, Quest, QUESTS, NewTag, Title, Hint, HINTS, ISLETS: () => ISLETS, Fauna, Weather, MapUI, EXP, Roofs, underRoof, Cards, clearStump, indexEntities, tapTarget, frontSoil, Snack, NEED, PLOT, Farm, Tools, CRAFTS, CROPS, TILL_SPOT, plantSeed, listOf, rowState, Diving, GEN: () => [GEN_N0, GEN_NX], Discover, RPOP, PSPR, getAtlas: () => atlas, SPR, G, P, E, Input, Fishing, Sleep, ACTIONS, BAG, Bag, SHD, CAM, SUN, terrAt, BAGUI, addEnt, Inv, Build, BUILDS, PLACED, FLOOR, covered, save, loadSave, stacks, updateFocus, blocked, RECIPES };
+  window.__ts = { Say, CINE, Contact, low: () => [lowW, lowH], textPx: s => text(document.createElement('canvas').getContext('2d'), s, 0, -99, 0), SkyMenu, WCache, hiddenEnt, flatBox, dpr: () => dprUsed, terrAt, isWater, floorAt, rebuildCover, fpBox, FLOOR, wgrid, findStair, carveStair, stairBox, CLIFF0, sc: () => scale, hgt, terr, GWv: GW, LV, CLIFF, RAMP, RELIEF, lvAt, nearCliff, mineRock, text, textW, buildTTFAtlas, TXT, setLang, L, Quest, QUESTS, NewTag, Title, Hint, HINTS, ISLETS: () => ISLETS, Fauna, Weather, MapUI, EXP, Roofs, underRoof, Cards, clearStump, indexEntities, tapTarget, frontSoil, Snack, NEED, PLOT, Farm, Tools, CRAFTS, CROPS, TILL_SPOT, plantSeed, listOf, rowState, Diving, GEN: () => [GEN_N0, GEN_NX], Discover, RPOP, PSPR, getAtlas: () => atlas, SPR, G, P, E, Input, Fishing, Sleep, ACTIONS, BAG, Bag, SHD, CAM, SUN, terrAt, BAGUI, addEnt, Inv, Build, BUILDS, PLACED, FLOOR, covered, save, loadSave, stacks, updateFocus, blocked, RECIPES };
   let last = performance.now(), dtS = 1 / 60;
   function frame(now) {
     requestAnimationFrame(frame);
@@ -3458,7 +3501,7 @@ async function boot() {
     dtS += (dt - dtS) * 0.3;
     update(dtS); updateState(dtS); render(); drawHUD(); Post.frame(Time.night());
   }
-  G.booted = true; if (G.fresh) setTimeout(() => Say.event('newGame'), 3000); Input.tap = false; requestAnimationFrame(frame); setTimeout(() => WCache.store(), 2500); { const l = document.getElementById('load'); if (l) l.remove(); }
+  G.booted = true; Input.tap = false; requestAnimationFrame(frame); setTimeout(() => WCache.store(), 2500); { const l = document.getElementById('load'); if (l) l.remove(); }
 }
 boot();
 })();
