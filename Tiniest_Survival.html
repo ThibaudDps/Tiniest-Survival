@@ -49,7 +49,7 @@ const CFG = {
   SAT: 1.15, CONTRAST: 1.06,
   MAT_W: 96, MAT_H: 46,
   SAVE_KEY: 'tiniest-survival-v8', SAVE_EVERY: 8,
-  BUILD: '2026-12-11-15', RESET_ON_UPDATE: true,   // dev phase: a new BUILD wipes the save (set false at release: migrations take over)
+  BUILD: '2026-12-12-03', RESET_ON_UPDATE: true,   // dev phase: a new BUILD wipes the save (set false at release: migrations take over)
 };
 const WPX = CFG.TILE * CFG.WORLD_TILES;  // 768
 const GW = WPX / CFG.CELL;               // 384
@@ -115,13 +115,17 @@ const CONTACT = {
 const CONTACT_ON = false;   // false = pas de silence de départ : il parle dès le début (répliques SAY_LINES). true = premier contact scénarisé
 const CONTACT_RULES = { handsHits: 8, handsWindow: 20, heroTaps: 3, heroWindow: 5, fireFast: 180, cineWait: 150, net: 360 };   // seuils (coups, secondes)
 
+const SAY_RULES = { gap: 20, refusGap: 6, refusSame: 25 };   // secondes : entre deux répliques, avant un refus, avant qu'un même refus reparle
 const SAY_LINES = {
   // ---- refus (sans outil) ----
-  hands:  { mode: 'refus', fr: ['Frapper un arbre ?|Tu me prends pour qui ?', 'À mains nues ? Un arbre ?|Sérieux ?', 'Il me faut une hache.|Je suis pas un castor.'],
-                           en: ['Punch a tree?|Who do you think I am?', 'Bare hands. On a tree.|Seriously?', 'I need an axe.|I am not a beaver.'] },
-  stump:  { mode: 'refus', fr: ['Ces racines vont jusqu’en enfer.|Et j’ai pas de hache.', 'Arracher une souche à la main ?|J’ai des principes.'],
-                           en: ['These roots go down to hell.|And I have no axe.', 'Pull a stump by hand?|I have principles.'] },
+  hands:  { mode: 'refus', fr: ['On est pas dans Minecraft.|Il me faut une hache.', 'Je suis pas un castor.|Avec mes dents, ça va être long.', 'Mamie coupait ça à mains nues.|Mamie mentait. Une hache.'],
+                           en: ['This ain’t Minecraft.|I need an axe.', 'I’m not a beaver.|My teeth would take forever.', 'Grandma did this by hand.|Grandma lied. Axe, please.'] },
+  stump:  { mode: 'refus', fr: ['Ces racines vont jusqu’en enfer.|Sans hache, je les y laisse.', 'Une souche contre mes ongles.|Il me faut une hache.'],
+                           en: ['These roots go down to hell.|No axe, they can stay there.', 'A stump versus my fingernails.|I need an axe.'] },
   full:   { mode: 'refus', cd: 20, fr: ['J’ai pas le sac d’Hermione, moi.'], en: ['I don’t have Hermione’s bag.'] },
+
+  rockHands: { mode: 'refus', fr: ['On est pas dans Minecraft.|Au poing, non. Une pioche, oui.', 'Ce rocher a tout son temps.|Moi, il me manque une pioche.'],
+                           en: ['This ain’t Minecraft.|Fist, no. Pickaxe, yes.', 'That rock has all day.|Me, I’m short one pickaxe.'] },
 
   // ---- actions ----
   chop:   { mode: 'action', fr: ['Tu me regardes de haut, l’arbre.|Profites-en.', 'Timber !'], en: ['Looking down on me, tree?|Enjoy it while it lasts.', 'Timber!'] },
@@ -335,7 +339,7 @@ const ACTIONS = {
   shake: { icon:'i_coconut', can: e => e.st === 0, run: e => { if (Inv.room('coconut') <= 0) { Inv.refuse(); return; } Say.event('coconut'); Inv.add('coconut', 1 + (Math.random() < 0.4 ? 1 : 0), e.x, e.y - 12); e.st = 1; e.tm = e.def.regrow; e.shake = 0.3; actStart('reach', 0.3); burst(e.x, e.y - 14, 5, PC_LEAF); } },
   shell: { icon:'i_shell', can: e => e.st === 0, run: e => { if (Inv.room('shell') <= 0) { Inv.refuse(); return; } Say.event('shell'); Inv.add('shell', 1, e.x, e.y - 2); e.st = 1; e.tm = e.def.regrow; actStart('reach', 0.3); burst(e.x, e.y, 3, PC_SAND); } },
   gather: { icon:'i_wood', can: e => e.st === 0, run: e => gatherWood(e) },
-  mine: { icon: e => e.type === 'ore' ? 'i_pick2' : 'i_pick', can: e => e.st === 0 && (Tools.has('pick2') || e.type !== 'ore' && Tools.has('pick')), run: e => mineRock(e) },
+  mine: { icon: e => e.type === 'ore' ? 'i_pick2' : 'i_pick', can: e => e.st === 0, run: e => { if (!needsTool(e)) return mineRock(e); e.shake = 0.12; actStart('reach', 0.3); Say.event('rockHands'); Backseat.poke('pick'); } },
   till: { icon:'i_hoe', can: e => true, run: e => Farm.till(e) },
   soil: { icon: e => { const a = Farm.act(e); return a === 'sow' ? ITEMS[Farm.seedFor()].icon : a === 'water' ? 'i_bucket' : ITEMS[CROPS[e.v].item].icon; }, can: e => !!Farm.act(e),
           run: e => { const a = Farm.act(e); if (a === 'sow') Farm.sow(e, Farm.seedFor()); else if (a === 'water') Farm.water(e); else if (a === 'harvest') Farm.harvest(e); } },
@@ -799,9 +803,6 @@ const SPR_DEFS = {
   a_fish: ['...k.','...k.','k..k.','k..k.','.kk..'],
   a_build: ['KKKK.','KKKk.','..t..','..t..','..t..'],
   a_sleep: ['eee..','..e..','.e...','eee.e','...e.'],
-  i_wood: ['wtttT','wTTTT','wtttT'],
-  i_stone: ['..vvk..','.vKKkk.','vKKKkkk','KKkkkkk','.aaaaa.'],
-  i_wheat: ['.Y.Y.','YYYYY','.YgY.','..g..','..g..'],
   i_fish: ['.FFF.n','FeFFFn','.nnn.n'],
   i_cfish: ['.ooo.t','oeooot','.ttt.t'],
   i_bread: ['.uuuuu.','uSuSuSu','uuuuuuu','.ttttt.'],
@@ -828,16 +829,11 @@ const SPR_DEFS = {
   door: ['TGGGGGGGT','TBBBBBBBT','TDDDDDDDT','TTTTTTTTT','TTtDtDtTT','TTtDtDtTT','TTtDtDtTT','TTtDtDyTT','TTtDtDtTT','TTtDtDtTT','TTtDtDtTT','TTTTTTTTT'],   // a door set in a full wall
   window: ['TGGGGGGGT','TBBBBBBBT','TDDDDDDDT','TTTTTTTTT','TTbbTbbTT','TTbWTbbTT','TTTTTTTTT','TTbbTbbTT','TTbbTbWTT','TTTTTTTTT','TBBBBBBBT','TTTTTTTTT'],
   windowV: ['BGB','GGG','GGG','GGG','GGG','GGG','GGG','GGG','DBD','TbT','TWT','TbT','TbT','DBD','DBD','DBD','DBD','DBD','TTT'],
-  i_window: ['TTTTTTT','TbbTbbT','TbWTbbT','TTTTTTT','TbbTbWT','TTTTTTT'],
   bedV: ['.WWS.','SWWSu','SSSSu','SuSSu','SSuSu','SSSSu','SuSSu','SSuSu','SSSSu','.uSS.'],
   doorV: ['BGB','GGG','GGG','GGG','GGG','GGG','GGG','GGG','TTT','TtT','TtT','TtT','TyT','TtT','TtT','TtT','TtT','TtT','TTT'],
-  i_wall: ['GGGGGGG','BBBBBBB','DDDDDDD','GGGGGGG','BBBBBBB','aaaaaaa'],
-  i_door: ['TGGGGGT','TB...BT','TB...BT','TB...BT','TT...TT','aa...aa'],
   i_roof: ['...u...','..uYu..','.uYYYu.','uYYuYYu','wwwwwww'],
   i_fiber: ['.L..L.','L.lL.L','.L.lL.','..L...'],
-  i_shell: ['.SWWS.','SWSSWS','WSWSWS','.uuuu.'],
   i_rope: ['.uuu.','u.S.u','uSuSu','u.S.u','.uuu.'],
-  i_raft: ['tTtTtTt','TtTtTtT','tTtTtTt','.D...D.'],
   i_coconut: ['..L..','.TTT.','TtTtT','TTTTT','.TTT.'],
   i_frod: ['......y','.....tk','....t.k','...K..k','..t...k','.t....o','t......'],
   i_rod: ['......t','.....tk','....t.k','...t..k','..t...k','.t....o','t......'],
@@ -876,12 +872,6 @@ const SPR_DEFS = {
   fenceV: ['.GG.','GGtt','DttT','.Gt.','.Gt.','.Gt.','.Gt.','.Gt.','.GG.','GGtt','DttT'],
   chest: [".GGGGGG.", "GGGGGGGG", "BBBBBBBB", "DDDyyDDD", "BBBDDBBB", "BDBBBBDB", "BDBBBBDB", "DDDDDDDD"],
   chestO: [".DDDDDD.", "DiiiiiiD", "BBBBBBBB", "DDDyyDDD", "BBBDDBBB", "BDBBBBDB", "BDBBBBDB", "DDDDDDDD"],
-  i_bench: ["...Kk..", "GGGGGGG", "BBBBBBB", "DD...DD", "D.....D", ".aaaaa."],
-  i_floor: ["GGGGGGG", "DDDDDDD", "BBBBBBB", "DDDDDDD", "GGGGGGG", "aaaaaaa"],
-  i_fence: ["G..G..G", "GGGGGGG", "G..G..G", "GGGGGGG", "D..D..D", "aaaaaaa"],
-  i_chest: [".DDDDD.", "DGGGGGD", "DDDyDDD", "DBBBBBD", "DDDDDDD", ".aaaaa."],
-  i_camp: ["...c...", "..coc..", ".coyoc.", "KtTtTtK", ".KkKkK.", ".aaaaa."],
-  i_bed: ["WWSSSSS", "WWSuSSu", "SSSSSSS", "uuuuuuu", "u.....u", ".aaaaa."],
   i_ham: ["...KW..", "..kKKW.", "...kkk.", "..t....", ".t.....", "t......"],
   i_bag: ["..DDD..", ".CCCCC.", "CcccccC", "jjjyjjz", "jJJJJJz", "jjjjjjz", ".zzzzz."],
   i_fire: ["...c...", "..cc...", "..coc.c", ".cooc.c", ".coyoco", "coyyyoc", ".coyyc."],
@@ -920,6 +910,24 @@ Object.assign(SPR_DEFS, {
 });
 for (const k of ['rab0', 'rab1', 'chk0', 'chk1', 'crb0', 'crb1']) SPR_DEFS[k + 'L'] = SPR_DEFS[k].map(r => r.split('').reverse().join(''));
 for (let f = 0; f < 3; f++) SPR_DEFS['p_l' + f] = SPR_DEFS['p_r' + f].map(r => r.split('').reverse().join(''));
+// Buildable icons = the very sprite that stands in the world, only thinned to fit a pocket (same shape, same colours, no drop shadow)
+function thin(id, cols, rows) { const d = SPR_DEFS[id], R = rows || d.map((_, i) => i); return R.map(j => cols ? cols.map(i => d[j][i] || '.').join('') : d[j]); }
+Object.assign(SPR_DEFS, {
+  i_bench: thin('bench', [0, 1, 3, 6, 9, 10, 12, 14, 15], [0, 1, 2, 3, 4, 5, 7, 9, 10]),
+  i_bed: thin('bed', [0, 1, 2, 3, 4, 5, 7, 8, 9]),
+  i_camp: thin('firepit', [0, 1, 2, 3, 5, 6, 7, 8, 9]),
+  i_chest: thin('chest'),
+  i_fence: thin('fence', [0, 1, 2, 3, 4, 6, 7, 8, 9]),
+  i_wall: thin('wallH', null, [0, 1, 2, 3, 4, 5, 6, 11]),
+  i_door: thin('door', null, [0, 1, 2, 3, 4, 7, 8, 11]),
+  i_window: thin('window', null, [0, 3, 4, 5, 6, 7, 8, 9]),
+  i_raft: thin('raft', [0, 1, 2, 3, 6, 9, 10, 11, 12]),
+  i_wood: thin('log', [0, 1, 2, 3, 5, 7, 8, 9, 10]),
+  i_stone: thin('pebble'),
+  i_wheat: thin('wheat'),
+  i_shell: thin('shellE'),
+  i_floor: ['GGGGGDGG', 'DDDDDDDD', 'BBDBBBBB', 'DDDDDDDD', 'GGGGGGDG', 'DDDDDDDD', 'BDBBBBBB', 'DDDDDDDD'],
+});
 SPR_DEFS.bushE = SPR_DEFS.bush.map(r => r.replace(/r/g, 'l'));
 
 const SPR = {}; let atlas;
@@ -999,6 +1007,8 @@ function drawOut(c, s, x, y) {
 const PSPR = [];
 function drawSpr(c, s, x, y) { c.drawImage(s.img || atlas, s.x, s.y, s.w, s.h, x - (s.w >> 1), y - s.h, s.w, s.h); }
 function drawSprTL(c, s, x, y) { c.drawImage(s.img || atlas, s.x, s.y, s.w, s.h, x, y, s.w, s.h); }
+// an icon that breathes: the only "something to do here" signal of the HUD (k = 0..1)
+function drawPulse(c, sp, x, y, k) { if (!k) return drawSprTL(c, sp, x, y); const z = 1 + k * 0.45, w = sp.w * z, h = sp.h * z; c.drawImage(sp.img || atlas, sp.x, sp.y, sp.w, sp.h, x - (w - sp.w) / 2, y - (h - sp.h) / 2, w, h); }
 function drawSway(c, s, x, y, rows, off) {
   const x0 = x - (s.w >> 1), y0 = y - s.h, img = s.img || atlas;
   if (off === 0) { c.drawImage(img, s.x, s.y, s.w, s.h, x0, y0, s.w, s.h); return; }
@@ -1397,7 +1407,7 @@ function indexEntities() {
 /* =====================================================================
    7. GAME STATE
    ===================================================================== */
-const G = { quest: 0, seen: {}, dur: {}, water: 0, lastSeed: '', time: CFG.START_TIME, day: 1, clock: 0, timeScale: 1, inv: {},
+const G = { seen: {}, dur: {}, water: 0, lastSeed: '', time: CFG.START_TIME, day: 1, clock: 0, timeScale: 1, inv: {},
   needs: { hunger: 80, stamina: 100, warmth: 100, fatigue: 10 },
   xp: {}, lv: {}, known: {}, stats: { firesLit: 0, trees: 0, cooked: 0, beds: 0 }, hints: {}, camps: [], homeCamp: -1, vol: 3,
   nearFire: false, warmRate: 0, lastWarm: null, focus: null, saveT: 0, recT: 0, cool: 0, idle: 0, fade: 0, faint: 0, homeBed: -1 };
@@ -1521,13 +1531,55 @@ const Contact = { on: false, q: [], gap: 0, hits: [], taps: [],
   heroTap() { const n = G.clock; this.taps = this.taps.filter(t => n - t < CONTACT_RULES.heroWindow); this.taps.push(n); if (this.taps.length >= CONTACT_RULES.heroTaps) this.start('hero'); },
   fire() { this.start(G.clock < CONTACT_RULES.fireFast ? 'fireFast' : 'fireSlow'); },
 };
+// The next useful thing to make. The hammer pulses when one becomes possible, until the player has had a look
+const Nudge = { seen: {}, keys: [], chk: 0, since: 0,
+  ready() {
+    const out = [], built = t => PLACED.some(e => e.type === t && !e.gone), cost = id => BUILDS.find(b => b.id === id).costO;
+    if (!built('bench') && !(G.stats.built | 0) && has(cost('bench'))) out.push('bench');
+    for (const id of ['rod', 'axe', 'pick', 'hoe']) { const c = CRAFTS.find(q => q.id === id); if (!Tools.has(id) && (!c.key || G.known['c_' + id]) && (!c.bench || built('bench')) && recipeReady(c)) out.push(id); }
+    if (G.known.camp && !G.camps.length && has(cost('camp'))) out.push('camp');
+    if (G.known.bed && !built('bed') && !G.stats.beds && has(cost('bed'))) out.push('bed');
+    return out;
+  },
+  update(dt) {
+    this.chk -= dt; if (this.chk > 0) return; this.chk = 0.5; this.keys = this.ready();
+    if (BAG.open && (BAG.page === 'build' || BAG.page === 'craft') || Build.on) for (const k of this.keys) this.seen[k] = 1;
+    this.since = this.pending() ? this.since + 0.5 : 0; if (this.since > 25) Backseat.poke('hammer');
+  },
+  pending() { return this.keys.some(k => !this.seen[k]) || !!BAG.newRec.build; },
+  wave() { return Math.max(0, Math.sin(G.clock * 6)); },
+  hammer() { return this.pending() && G.clock % 3.5 < 1.05 ? Math.abs(Math.sin(G.clock % 3.5 * Math.PI / 0.525)) : 0; },   // two beats, then quiet
+};
+// Backseat: when the player keeps bumping into the same thing, the hero drops a hint, right after his own line
+const BACKSEAT = {
+  bench:  { fr: ['Mon horoscope dit : établi.|Après, il parle de hache.'], en: ['My horoscope says: workbench.|Then it mentions an axe.'] },
+  axe:    { fr: ['Si c’est pas une table ouija,|on y fait sûrement des haches.'], en: ['Unless that’s a ouija board,|it probably makes axes.'] },
+  pick:   { fr: ['J’ai rêvé d’un établi, d’une|corde et d’une pioche. Louche.'], en: ['I dreamt of a workbench, rope|and a pickaxe. Suspicious.'] },
+  full:   { fr: ['Mon dos vote pour un coffre.|Je suis de son avis.'], en: ['My back votes for a chest.|I’m siding with it.'] },
+  hammer: { fr: ['Soit le marteau a une idée,|soit il est hanté.'], en: ['Either that hammer has an idea,|or it’s haunted.'] },
+};
+const Backseat = { n: {}, used: {}, at: {}, q: null, t: 0, age: 0,
+  poke(k) {
+    const need = k === 'hammer' ? 1 : 2; this.n[k] = (this.n[k] | 0) + 1;
+    if (this.q || this.n[k] < need || (this.used[k] | 0) >= (k === 'hammer' ? 1 : 2) || G.clock < (this.at[k] || 0)) return;
+    this.q = k; this.t = 0.8; this.age = 0;
+  },
+  update(dt) {
+    if (!this.q) return; if ((this.age += dt) > 12) { this.q = null; return; }
+    if (!Contact.met() || Contact.on || Say.t > 0 || P.sleeping || BAG.open || G.faint) return;
+    if ((this.t -= dt) > 0) return;
+    let k = this.q; this.q = null; this.n[k] = 0; this.used[k] = (this.used[k] | 0) + 1; this.at[k] = G.clock + 120;
+    if (k === 'axe') { if (Tools.has('axe')) return; if (!PLACED.some(e => e.type === 'bench' && !e.gone)) k = 'bench'; }
+    const l = BACKSEAT[k][LANG] || BACKSEAT[k].fr; Say.line(l[0]); Say.lastAt = G.clock;
+  },
+};
 const Say = { ls: [], n: 0, t: 0, d: 0, cd: {},   // the hero talks: typed out just over his head, same font and size as the tips
   count: 0, lastAt: -99, last: {},
   event(id, vars) {   // a moment that may get a line (rules in SAY_LINES)
     const S = SAY_LINES[id]; if (!S || !Contact.met() || Contact.on || this.t > 0 || G.paused || P.sleeping && id !== 'sleep') return;   // silent until the first contact
     const mode = S.mode || 'situation', now = G.clock;
-    if (mode === 'refus') { if (now < (this.cd[id] || 0)) return; }
-    else { if (now - this.lastAt < 12 || now < (this.cd[id] || 0)) return;
+    if (mode === 'refus') { if (now - this.lastAt < SAY_RULES.refusGap || now < (this.cd[id] || 0)) return; }
+    else { if (id !== 'faint' && now - this.lastAt < SAY_RULES.gap || now < (this.cd[id] || 0)) return;
       if (mode === 'action') { this.count++; if (this.count < 3) return; this.count = 0; } }
     if (S.chance && Math.random() > S.chance) return;
     const all = S[LANG] || S.fr; if (!all || !all.length) return;
@@ -1537,7 +1589,7 @@ const Say = { ls: [], n: 0, t: 0, d: 0, cd: {},   // the hero talks: typed out j
     if (pool.length > 1) pool = pool.filter(l => l !== this.last[id]);
     const pick = pool[(Math.random() * pool.length) | 0]; this.last[id] = pick;
     let str = pick[0] === '!' ? pick.slice(1) : pick; if (vars) for (const k in vars) str = str.split('{' + k + '}').join(vars[k]);
-    this.line(str); this.lastAt = now; this.cd[id] = now + (mode === 'refus' ? (S.cd || 1.2) : (S.cd ?? 90));
+    this.line(str); this.lastAt = now; this.cd[id] = now + (mode === 'refus' ? (S.cd || SAY_RULES.refusSame) : (S.cd ?? 90));
   },
   watch(dt) {   // situations the world brings, checked a few times a second
     this.wt = (this.wt || 0) - dt; if (this.wt > 0) return; this.wt = 0.5;
@@ -1567,7 +1619,7 @@ const Say = { ls: [], n: 0, t: 0, d: 0, cd: {},   // the hero talks: typed out j
     let left = shown;
     for (let i = 0; i < this.ls.length && left > 0; i++) { const full = this.ls[i], part = full.slice(0, left); left -= full.length;
       const w = textW(full), x = clamp(Math.round(cx - w / 2), 3 + SAFE.l, lowW - 3 - SAFE.r - w);   // stays on screen near the edges
-      textSh(h, part, x, Math.max(SAFE.t + 4, top) + i * lh); }
+      textO(h, part, x, Math.max(SAFE.t + 4, top) + i * lh, 0, 1); }
     h.globalAlpha = 1; },
 };
 function headPop(n, sprName, lv) { let f = FT[0]; for (const o of FT) if (!o.on) { f = o; break; } for (const o of FT) if (o.on) o.t = Math.max(o.t, 0.5); f.on = true; f.t = 0; f.n = n; f.spr = SPR[sprName]; f.lv = !!lv; }
@@ -1699,7 +1751,7 @@ const Discover = {   // first time an item enters the bag → every recipe keyed
 const Cards = {
   q: [], cur: null, t: 0,
   push(icon, pages) { if (this.q.length > 5) return; this.q.push({ icon, pages: pages || [] }); },
-  item(k) { if (G.seen[k]) return; G.seen[k] = 1; if (G.booted) Say.event('newItem'); const pages = Discover.on(k); if (pages.length) NewTag.add(pages); },
+  item(k) { if (G.seen[k]) return; G.seen[k] = 1; if (G.booted) Say.event('newItem'); Discover.on(k); },
   update(dt) {
     if (this.cur) { this.t += dt; if (this.t > (this.q.length ? 1.5 : 2.4)) this.cur = null; }
     else if (this.q.length && !BAG.open) { this.cur = this.q.shift(); this.t = 0; Snd.ui('tap'); }
@@ -1715,7 +1767,7 @@ const Cards = {
     let xx = x0 + 2; const tw = ((G.clock * 6) | 0) & 1;
     c.fillStyle = PAL.yellow; c.fillRect(xx + 1, y0 + 3, 1, 3); c.fillRect(xx, y0 + 4, 3, 1); if (tw) { c.fillRect(xx + 1, y0 + 2, 1, 1); c.fillRect(xx + 1, y0 + 6, 1, 1); }   // ✦ new
     xx += 5; drawSprTL(c, s, xx, y0 + ((H - s.h) >> 1)); xx += s.w + 2;
-    for (const pg of k.pages) { drawSprTL(c, SPR.arr, xx, y0 + 4); xx += 5; const ps = SPR[PAGES.find(q => q.id === pg).icon]; drawSprTL(c, ps, xx, y0 + ((H - ps.h) >> 1)); c.fillStyle = PAL.berry; c.fillRect(xx + ps.w - 1, y0 + 1, 2, 2); xx += ps.w + 1; }
+    for (const pg of k.pages) { drawSprTL(c, SPR.arr, xx, y0 + 4); xx += 5; const ps = SPR[PAGES.find(q => q.id === pg).icon]; drawSprTL(c, ps, xx, y0 + ((H - ps.h) >> 1)); xx += ps.w + 1; }
     c.globalAlpha = 1;
   },
 };
@@ -1725,7 +1777,7 @@ const Inv = {
   total() { let t = 0; for (const k in G.inv) t += G.inv[k] | 0; return t; },
   slots() { return slotsIn(G.inv); },
   room(k) { return roomIn(G.inv, k); },
-  refuse() { BAG.full = 0.8; Snd.ui('deny'); Say.event('full'); },
+  refuse() { BAG.full = 0.8; Snd.ui('deny'); Say.event('full'); if (Inv.slots() >= BAG_CAP) Backseat.poke('full'); },
   add(k, n, x, y) { n = Math.min(n, Inv.room(k)); if (n <= 0) { Inv.refuse(); return; } G.inv[k] = (G.inv[k] | 0) + n; if (!G.seen[k]) Cards.item(k); else Discover.on(k); if (x !== undefined) fly(x, y, k, n); else { headPop(n, ITEMS[k].icon); BAG.bump = 0.35; } },
   take(k, n) { G.inv[k] = Math.max(0, (G.inv[k] | 0) - n); },
 };
@@ -2052,7 +2104,7 @@ function chopTree(e) {
   const d = e.def, b = XP.bonus('wood');
   if (e.hp <= 1 && Inv.room('wood') <= 0) { Inv.refuse(); e.shake = 0.22; return; }   // won't fell a tree you can't carry
   const up = Tools.has('axe2'), axe = up || Tools.has('axe');
-  if (!axe) { e.shake = 0.12; actStart('reach', 0.3); Contact.handHit(); Say.event('hands'); return; }   // no axe: he refuses to punch a tree
+  if (!axe) { e.shake = 0.12; actStart('reach', 0.3); Contact.handHit(); Say.event('hands'); Backseat.poke('axe'); return; }   // no axe: he refuses to punch a tree
   Snd.sfx('chop'); e.hp -= up ? 3 : 2; if (up) { Tools.wear('axe2'); goldFx(e.x, e.y - 5, 3); } e.shake = 0.22; actStart('swing', 0.32); G.needs.stamina = Math.max(0, G.needs.stamina - 1.5);
   burst(e.x, e.y - 5, 3, PC_LEAF); XP.gain('wood', 1);
   if (e.hp <= 0) {
@@ -2159,7 +2211,7 @@ function updateFocus() {
         const e = b[k], a = e.def.action; if (!a || hiddenEnt(e)) continue; const A = ACTIONS[a]; if (!A.can(e)) continue; if (lvAt(e.x, e.y - 1) !== lvAt(P.x, P.y)) continue;
         const dx = e.x - P.x, dy = (e.y - 2) - P.y, d = Math.sqrt(dx * dx + dy * dy);
         if (d > CFG.INTERACT_R + (e.def.reach || 0)) continue;
-        const s = d - ((dx * P.fx + dy * P.fy) / (d || 1)) * 7 + (e.def.pri || 0);
+        const s = d - ((dx * P.fx + dy * P.fy) / (d || 1)) * 7 + (e.def.pri || 0) + (needsTool(e) ? 4 : 0);   // a locked thing gives way to what can be picked up
         if (s < bestS) { bestS = s; best = e; }
       } } }
   for (const a of Fauna.list) { if (a.type !== 'chicken' || a.egg > 0 || lvAt(a.x, a.y) !== lvAt(P.x, P.y)) continue; const dx = a.x - P.x, dy = a.y - 2 - P.y, d = Math.hypot(dx, dy); if (d > CFG.INTERACT_R + 2) continue;
@@ -2169,6 +2221,11 @@ function updateFocus() {
   { const fs = frontSoil(); if (fs && ACTIONS.soil.can(fs)) best = fs; }   // the plot on the cell right in front wins (same grid as the plot ghost)
   if (best !== G.focus) G.focusAt = G.clock;   // dwell timer: the bubble only shows after lingering
   G.focus = best;
+}
+function needsTool(e) {
+  if (e.st !== 0) return false;
+  if (e.def.action === 'chop') return !Tools.has('axe') && !Tools.has('axe2');
+  return e.def.action === 'mine' && !Tools.has('pick2') && !(e.type !== 'ore' && Tools.has('pick'));
 }
 function iconOf(e) { const ic = ACTIONS[e.def.action].icon; return SPR[typeof ic === 'function' ? ic(e) : ic]; }
 
@@ -2325,15 +2382,6 @@ const Weather = {
     c.globalAlpha = 1;
   },
 };
-// "NEW RECIPE(S)": a little tag slides in from the right edge; discoveries close together merge into one
-const NewTag = { n: 0, t: 9, slot: 'bag',
-  add(pages) { const sl = pages && pages.includes('build') ? 'ham' : 'bag'; if (this.t < 2.6 && sl === this.slot) { this.n++; this.t = Math.min(this.t, 0.6); } else { this.n = 1; this.t = 0; this.slot = sl; } },
-  update(dt) { if (this.t < 9) this.t += dt; },
-  draw(h, sx, sy, side) {   // the words alone, outlined, gliding out of the slot towards the middle of the screen
-    if (this.t > 3.2) return; const s = L(this.n > 1 ? 'newN' : 'new1'), w = textW(s), k = easeIO(clamp(Math.min(this.t / 0.35, (3.2 - this.t) / 0.4), 0, 1));
-    const y = sy + ((SLOT - 5) >> 1), x = side > 0 ? sx - 3 - k * (w + 3) + 3 : sx + SLOT + 3 - (w + 3) + k * (w + 3);
-    h.save(); h.beginPath(); if (side > 0) h.rect(0, 0, sx - 1, lowH); else h.rect(sx + SLOT + 1, 0, lowW, lowH); h.clip();
-    textO(h, s, x, y, 2, 1); h.restore(); } };
 // Words only when the moment comes, once each — then the player finds the rest alone
 const TIPS = [
   { id: 'move',  text: 'DRAG TO MOVE',      when: () => G.clock > 1.5 && !G.stats.moved, track: () => { const x = P.x, y = P.y; return () => Math.hypot(P.x - x, P.y - y) > 24; } },
@@ -2354,9 +2402,7 @@ const I18N = {
     'p.bag': 'Bag', 'p.build': 'Build', 'p.cook': 'Cook', 'p.craft': 'Tools', 'p.chest': 'Chest', 'p.map': 'Map', 'b.window': 'Window',
     'm0': 'Resume', 'm1': 'Save', 'm2': 'Multiplayer - soon', 'm3': 'Title', volume: 'Volume', pause: 'Pause', m_resume: 'Resume', m_save: 'Save', m_opt: 'Options', m_quit: 'Quit', o_sound: 'Sound', o_lang: 'Language', o_fx: 'Visual effect', back: 'Back', fx: 'Effect', fx0: 'Sharp', fx1: 'Light', fx2: 'Miniature', saved: 'Saved', needBench: 'Needs a workbench', lang: 'English', day: 'Day',
     new1: 'New recipe', newN: 'New recipes',
-    'tip.move': 'Drag to move', 'tip.act': 'Tap to act', 'tip.fish': 'Bubbles? Tap to fish', 'tip.collect': 'Gather ingredients to survive', 'tip.build': 'Build to last until tomorrow', 'tip.build2': 'Wheat and wood make a bed', 'tip.dive': 'Hold to dive', 'tip.place': 'Tap to place', 'tip.make': 'Tap again to make',
-    'q.wood': 'Gather some wood', 'q.stone': 'Find a few stones', 'q.bench': 'Build a workbench', 'q.fire': 'Light a campfire', 'q.cook': 'Cook something', 'q.bed': 'Make a straw bed',
-    'q.fish': 'Catch a fish', 'q.roof': 'Put a roof over your head', 'q.raft': 'Set sail on a raft' },
+    'tip.move': 'Drag to move', 'tip.act': 'Tap to act', 'tip.fish': 'Bubbles? Tap to fish', 'tip.collect': 'Gather ingredients to survive', 'tip.build': 'Build to last until tomorrow', 'tip.build2': 'Wheat and wood make a bed', 'tip.dive': 'Hold to dive', 'tip.place': 'Tap to place', 'tip.make': 'Tap again to make', },
   fr: { 'i.wood': 'Bois', 'i.stone': 'Pierre', 'i.wheat': 'Blé', 'i.fish': 'Poisson cru', 'i.cookedfish': 'Poisson grillé', 'i.bread': 'Galette', 'i.berry': 'Baies', 'i.tart': 'Tarte aux baies',
     'i.seed': 'Graines', 'i.egg': 'Œuf', 'i.friedegg': 'Œuf au plat', 'i.cake': 'Gâteau aux baies', 'i.sapling': 'Pousse', 'i.cseed': 'Graines de carotte', 'i.carrot': 'Carotte', 'i.axe': 'Hache', 'i.hoe': 'Houe',
     'i.rod': 'Canne à pêche', 'i.frod': 'Canne fine', 'i.bucket': 'Seau', 'i.fiber': 'Fibres', 'i.shell': 'Coquillage', 'i.rope': 'Corde', 'i.raft': 'Radeau', 'i.coconut': 'Noix de coco', 'i.pick': 'Pioche', 'i.pick2': 'Pioche renforcée', 'i.axe2': 'Hache en silex', 'i.hoe2': 'Houe en silex', 'i.flint': 'Silex', 'i.ore': 'Minerai de fer', 'i.stairs': 'Escalier', 'b.stairs': 'Escalier',
@@ -2364,9 +2410,7 @@ const I18N = {
     'p.bag': 'Sac', 'p.build': 'Bâtir', 'p.cook': 'Cuisine', 'p.craft': 'Outils', 'p.chest': 'Coffre', 'p.map': 'Carte', 'b.window': 'Fenêtre',
     'm0': 'Reprendre', 'm1': 'Sauver', 'm2': 'Multijoueur - bientôt', 'm3': 'Titre', volume: 'Volume', pause: 'Pause', m_resume: 'Reprendre', m_save: 'Sauvegarder', m_opt: 'Options', m_quit: 'Quitter', o_sound: 'Son', o_lang: 'Langue', o_fx: 'Effet visuel', back: 'Retour', fx: 'Effet', fx0: 'Net', fx1: 'Léger', fx2: 'Maquette', saved: 'Sauvé', needBench: 'Il faut un établi', lang: 'Français', day: 'Jour',
     new1: 'Nouvelle recette', newN: 'Nouvelles recettes',
-    'tip.move': 'Glisse pour bouger', 'tip.act': 'Touche pour agir', 'tip.fish': 'Des bulles ? Touche pour pêcher', 'tip.collect': 'Collecte des ingrédients pour survivre', 'tip.build': 'Construis pour tenir jusqu’à demain', 'tip.build2': 'Du blé et du bois font un lit', 'tip.dive': 'Maintiens pour plonger', 'tip.place': 'Touche pour poser', 'tip.make': 'Touche encore pour fabriquer',
-    'q.wood': 'Ramasse du bois', 'q.stone': 'Trouve quelques pierres', 'q.bench': 'Construis un établi', 'q.fire': 'Allume un feu de camp', 'q.cook': 'Cuisine quelque chose', 'q.bed': 'Fabrique un lit de paille',
-    'q.fish': 'Pêche un poisson', 'q.roof': 'Mets un toit sur ta tête', 'q.raft': 'Prends la mer en radeau' },
+    'tip.move': 'Glisse pour bouger', 'tip.act': 'Touche pour agir', 'tip.fish': 'Des bulles ? Touche pour pêcher', 'tip.collect': 'Collecte des ingrédients pour survivre', 'tip.build': 'Construis pour tenir jusqu’à demain', 'tip.build2': 'Du blé et du bois font un lit', 'tip.dive': 'Maintiens pour plonger', 'tip.place': 'Touche pour poser', 'tip.make': 'Touche encore pour fabriquer', },
 };
 let LANG = (() => { try { const l = localStorage.getItem('tiniest-lang'); if (l === 'fr' || l === 'en') return l; } catch (e) { } return (navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en'; })();
 function L(k) { return (I18N[LANG] && I18N[LANG][k]) ?? I18N.en[k] ?? k; }
@@ -2375,28 +2419,6 @@ const FXM = [{ band: 0.62, blur: 0, fall: 0.2, n: 2 }, { band: 0.62, blur: 0.008
 let FX = (() => { try { const v = localStorage.getItem('tiniest-fx'); if (v !== null) return clamp(+v | 0, 0, 2); } catch (e) { } return 1; })();
 function setFx(m) { FX = m; const q = FXM[m]; CFG.BAND = q.band; CFG.BLUR_MAX = q.blur; CFG.FALLOFF = q.fall; try { localStorage.setItem('tiniest-fx', m); } catch (e) { } }
 function setLang(l) { LANG = l; try { localStorage.setItem('tiniest-lang', l); } catch (e) { } }
-// Mini objectives (top of the screen): the first things worth doing, one at a time
-const QUESTS = [
-  { id: 'wood', icon: 'i_wood', done: () => (G.inv.wood | 0) >= 3 },
-  { id: 'stone', icon: 'i_stone', done: () => (G.inv.stone | 0) >= 2 },
-  { id: 'bench', icon: 'i_bench', done: () => PLACED.some(e => e.type === 'bench' && !e.gone) },
-  { id: 'fire', icon: 'i_camp', done: () => G.camps.length > 0 },
-  { id: 'cook', icon: 'c_hunger', done: () => (G.stats.cooked | 0) > 0 },
-  { id: 'bed', icon: 'i_bed', done: () => PLACED.some(e => e.type === 'bed' && !e.gone) || G.stats.beds > 0 },
-  { id: 'fish', icon: 'i_fish', done: () => (G.stats.fished | 0) > 0 },
-  { id: 'roof', icon: 'i_roof', done: () => PLACED.some(e => e.type === 'roof' && !e.gone) },
-  { id: 'raft', icon: 'i_raft', done: () => !!G.seen.raft },
-];
-const Quest = { t: 0, doneT: 0,
-  update(dt) { const q = QUESTS[G.quest | 0]; if (!q) return; this.t += dt;
-    if (this.doneT > 0) { this.doneT += dt; if (this.doneT > 2.2) { G.quest = (G.quest | 0) + 1; this.doneT = 0; this.t = 0; } return; }
-    if (this.t > 1 && q.done()) { this.doneT = 0.01; Snd.sfx('craft'); } },
-  draw(h) { const q = QUESTS[G.quest | 0]; if (!q || BAG.open || P.sleeping) return; const s = L('q.' + q.id), ic = SPR[q.icon], w = ic.w + 4 + textW(s) + 6, H = textH() + 6;
-    const a = this.doneT > 0 ? clamp(1 - (this.doneT - 1.4) / 0.8, 0, 1) : clamp(this.t / 0.4, 0, 1), x = (lowW - w) >> 1, y = SAFE.t + 5 - Math.round((1 - a) * 4);
-    h.globalAlpha = a * 0.25; h.fillStyle = PAL.ink; h.fillRect(x + 1, y + 2, w, H); h.globalAlpha = a;
-    h.fillStyle = this.doneT > 0 ? PAL.pocketS : PAL.mat; h.fillRect(x + 1, y, w - 2, H); h.fillRect(x, y + 1, w, H - 2); h.fillStyle = PAL.mat2; h.fillRect(x + 1, y + H - 1, w - 2, 1);
-    drawSprTL(h, ic, x + 3, y + ((H - ic.h) >> 1)); text(h, s, x + ic.w + 6, y + 3, 1);
-    if (this.doneT > 0) drawOut(h, SPR.m_ok, x + w - 4, y - 2); h.globalAlpha = 1; } };
 const SLOT_KEY = 'tiniest-survival-slot';
 function slotKey(n) { return 'tiniest-survival-v8' + (n ? '-s' + n : ''); }
 const Title = {
@@ -2492,7 +2514,7 @@ function update(dt) {
   Build.update(dt);
   if (Tools.has('bucket') && (P.wade || P.swim) && (G.water | 0) < ITEMS.bucket.water) { G.water = ITEMS.bucket.water; Snd.ui('bloop'); headPop(G.water, 'i_bucket'); }
   if (!G.known.benchKit && ((G.clock * 4) | 0) !== ((G.clock - dt) * 4 | 0) && Build.benchNear(P.x, P.y)) {   // first time by a workbench: its builds are announced
-    G.known.benchKit = true; const ids = BUILDS.filter(b => b.bench).map(b => b.id); BAG.newRec.build = 1; BAG.newRec.craft = 1; for (const id of ids) BAG.fresh[id] = 'build'; for (const c of CRAFTS) if (c.bench) BAG.fresh[c.id] = 'craft'; NewTag.add(['build']); }
+    G.known.benchKit = true; const ids = BUILDS.filter(b => b.bench).map(b => b.id); BAG.newRec.build = 1; BAG.newRec.craft = 1; for (const id of ids) BAG.fresh[id] = 'build'; for (const c of CRAFTS) if (c.bench) BAG.fresh[c.id] = 'craft'; }
   if (!G.paused) G.nearFire = false; G.fireD = 999; emberT -= dt; const doEmber = emberT <= 0; if (doEmber) emberT = 0.14;
   if (!G.paused) for (let i = 0; i < E.length; i++) {
     const e = E[i]; if (e.def.sw === 0 && !e.def.action && e.type !== 'boulder') continue;
@@ -2528,7 +2550,7 @@ function update(dt) {
       else if (Fishing.st) Fishing.tap();
       else if (G.cool <= 0 && !P.sleeping && !G.faint && (G.tapAnimal = Fauna.hit(CAM.l + Input.tx * dprUsed / scale, CAM.t + Input.ty * dprUsed / scale))) { Fauna.tap(G.tapAnimal); G.cool = 0.3; }
       else if (G.cool <= 0 && !P.sleeping && !G.faint && !P.swim && (G.tapHit = tapTarget(CAM.l + Input.tx * dprUsed / scale, CAM.t + Input.ty * dprUsed / scale))) {
-        const e = G.tapHit, A = ACTIONS[e.def.action]; if (e.far) { if (G.focus) ACTIONS[G.focus.def.action].run(G.focus); /* touched something far: still act on what's in front */ } else if (A.can(e)) { A.run(e); G.focus = e; G.focusAt = G.clock; } else { e.shake = 0.2; Snd.ui('deny'); } G.cool = 0.22; }
+        const e = G.tapHit, A = ACTIONS[e.def.action]; if (e.far) { if (G.focus) ACTIONS[G.focus.def.action].run(G.focus); /* touched something far: still act on what's in front */ } else if (A.can(e)) { A.run(e); if (G.focus !== e) { G.focus = e; G.focusAt = G.clock; } } else { e.shake = 0.2; Snd.ui('deny'); } G.cool = 0.22; }
       else if (G.focus && G.cool <= 0) { ACTIONS[G.focus.def.action].run(G.focus); G.cool = 0.22; }
     } }
   updateFX(dt); Snd.update(dt);
@@ -2549,7 +2571,7 @@ function updateFX(dt) {
   for (let k = 0; k < PN; k++) { if (pL[k] <= 0) continue; pL[k] -= dt; pVY[k] += pG[k] * dt; pX[k] += pVX[k] * dt; pY[k] += pVY[k] * dt; }
   for (const f of FT) if (f.on) { f.t += dt; if (f.t > 1.2) f.on = false; }
   if (RPOP.ids) RPOP.t += dt;
-  Cards.update(dt); Roofs.update(dt); NewTag.update(dt); Tips.update(); if (P.moving) G.stats.moved = 1; if (!G.paused) { Fauna.update(dt); Weather.update(dt, dt * G.timeScale); }
+  Cards.update(dt); Roofs.update(dt); Nudge.update(dt); Backseat.update(dt); Tips.update(); if (P.moving) G.stats.moved = 1; if (!G.paused) { Fauna.update(dt); Weather.update(dt, dt * G.timeScale); }
   for (const f of FLY) if (f.on) { f.t += dt * 2.6; if (f.t >= 1) { f.on = false; BAG.bump = 0.35; headPop(f.n, f.name); } }
   if (TOAST.on) { TOAST.t += dt; if (TOAST.hold && !TOAST.fin) { TOAST.age += dt; if (TOAST.hold() || TOAST.age > 30) TOAST.fin = true; else TOAST.t = Math.min(TOAST.t, 1); } if (TOAST.t > 2.6) TOAST.on = false; }
   else if (TQ.length) { const q = TQ.shift(); TOAST.s = q[0]; TOAST.s2 = q[1]; TOAST.hold = q[2]; TOAST.age = 0; TOAST.fin = false; TOAST.t = 0; TOAST.on = true; }
@@ -2762,7 +2784,7 @@ function clearAlpha(e) {
 }
 function pocket(c, x, y, s, n, bg) {   // the bag's slot: cream square, shadow line, centred icon, micro count
   c.fillStyle = bg || PAL.pocket; c.fillRect(x, y, CELL - 1, CELL - 1); c.fillStyle = PAL.mat2; c.fillRect(x, y + CELL - 2, CELL - 1, 1);
-  if (s) drawSprTL(c, s, x + ((CELL - 1 - s.w) >> 1), y + ((CELL - 2 - s.h) >> 1));
+  if (s) drawSprTL(c, s, x + ((CELL - 1 - s.w) >> 1), y + ((CELL - 2 - s.h) >> (n > 1 && s.h < 7 ? 2 : 1)));
   if (n > 1) microNum(c, Math.min(9, n), x + CELL - 4, y + CELL - 6, bg || PAL.pocket);
 }
 const REC_W = CELL * 3 + 6 + CELL - 1;
@@ -2995,8 +3017,8 @@ function render() {
 }
 function drawFocusBubble(c, cx, cy, t) {   // action bubble above the focused thing, always in front of the hero
   if (G.focus && G.focus.type === 'water') return;   // fishing shows eddies instead
-  const F = G.focus, dwell = F ? G.clock - (G.focusAt || 0) - 1 : -1;
-  if (F && (dwell > 0 || F.type === 'water')) { const k = F.type === 'water' ? 1 : Math.min(1, dwell / 0.18), pop = Math.round((1 - k) * 3), bob = Math.round(Math.sin(t * 6) * 1.2), top = entTop(F) - cy + pop, fx = F.x - cx, ic = iconOf(F); c.globalAlpha = k * 0.5; drawSprTL(c, SPR.bubble, fx - 4, top - 13 + bob); c.globalAlpha = k; drawSprTL(c, ic, fx - (ic.w >> 1), top - 12 + bob + ((7 - ic.h) >> 1)); c.globalAlpha = 1; }
+  const F = G.focus, dwell = F ? G.clock - (G.focusAt || 0) - (needsTool(F) ? 0 : 0.25) : -1;   // missing tool: the bubble says which one, right away
+  if (F && (dwell > 0 || F.type === 'water')) { const k = F.type === 'water' ? 1 : Math.min(1, dwell / 0.18), pop = Math.round((1 - k) * 3), bob = Math.round(Math.sin(t * 6) * 1.2), top = entTop(F) - cy + pop, fx = F.x - cx, ic = iconOf(F); c.globalAlpha = k * (needsTool(F) ? 0.85 : 0.5); drawSprTL(c, SPR.bubble, fx - 4, top - 13 + bob); c.globalAlpha = k; drawSprTL(c, ic, fx - (ic.w >> 1), top - 12 + bob + ((7 - ic.h) >> 1)); c.globalAlpha = 1; }
 }
 // Build ghost: the object itself, washed green (can place) or red (can't). MOVE mode tints the thing it would pick up.
 function ghostSpr(type, v) { return type === 'wall' ? (v ? SPR.wallV : SPR.wallH) : type === 'door' ? (v ? SPR.doorV : SPR.door) : type === 'window' ? (v ? SPR.windowV : SPR.window) : type === 'bed' ? (v ? SPR.bedV : SPR.bed) : type === 'bench' ? SPR.bench : type === 'fence' ? (v ? SPR.fenceV : SPR.fence) : type === 'chest' ? SPR.chest : SPR.firepit; }
@@ -3063,8 +3085,7 @@ function drawGroundBag(c, cx, cy) {
     for (let i = 0; i < pg.length; i++) {   // tabs: same icons as the HUD slots and stations
       const TABW = tabW(pg.length), q = pg[i], on = p === q.id, tx = x0 + i * TABW, s = SPR[q.icon], ty = y0 + TT; c.globalAlpha = el(i * 0.5);
       c.fillStyle = on ? PAL.pocketS : PAL.mat2; c.fillRect(tx, ty + (on ? 0 : 1), TABW - 1, on ? 11 : 9);
-      c.globalAlpha *= on ? 1 : 0.6; drawSprTL(c, s, tx + ((TABW - 1 - s.w) >> 1), ty + 1 + ((9 - s.h) >> 1) + (on ? 0 : 1));
-      if (BAG.newRec[q.id] && !on) { c.globalAlpha = 1; c.fillStyle = PAL.berry; c.fillRect(tx + TABW - 4, ty, 3, 3); }
+      const pk = !on && BAG.newRec[q.id] ? Nudge.wave() : 0; c.globalAlpha *= on || pk ? 1 : 0.6; drawPulse(c, s, tx + ((TABW - 1 - s.w) >> 1), ty + 1 + ((9 - s.h) >> 1) + (on ? 0 : 1), pk);
     }
     el = j => el0(j) * pf;
     if (p === 'chest') {   // bag on the left, chest on the right; tap a stack to send it across
@@ -3250,27 +3271,25 @@ function drawHUD0() {
   if (!P.sleeping && G.fade < 0.5) {   // HUD: bag (bottom) + hammer (above), transparent slots, side opposite the joystick
     const out = Math.round(easeIO(BAGUI.hide) * (SLOT + 12)) * (BAGUI.side < 0 ? -1 : 1);
     const sx = (BAGUI.side < 0 ? 5 + SAFE.l : lowW - SLOT - 5 - SAFE.r) + out, base = lowH - (SAFE.b >> 1) - SLOT - 6, my = G.mapPin ? base : -99, by = G.mapPin ? base - SLOT - 4 : base, hy = by - SLOT - 4;   // pinned map sits under the bag, so the build bubble stays right above the hammer
-    const oy = hy - SLOT - 4, hoe = Tools.has('hoe'), snack = Snack.pick(), top = hoe ? oy : hy, fy = top - SLOT - 4; BAGUI.my = my; BAGUI.top = top; NewTag.draw(h, sx, NewTag.slot === 'ham' ? hy : by, BAGUI.side); BAGUI.bx = BAGUI.hx = BAGUI.ox = BAGUI.fx = sx; BAGUI.by = by; BAGUI.hy = hy; BAGUI.oy = hoe ? oy : -99; BAGUI.fy = snack ? fy : -99;
-    const slot = (x, y, on, spr, dx, dy) => {
-      h.globalAlpha = on ? 0.3 : 0.16; h.fillStyle = on ? PAL.white : PAL.ink; h.fillRect(x + 1, y, SLOT - 2, SLOT); h.fillRect(x, y + 1, SLOT, SLOT - 2);
-      h.globalAlpha = on ? 0.9 : 0.4; h.fillStyle = on ? PAL.yellow : PAL.white;
+    const oy = hy - SLOT - 4, hoe = Tools.has('hoe'), snack = Snack.pick(), top = hoe ? oy : hy, fy = top - SLOT - 4; BAGUI.my = my; BAGUI.top = top; BAGUI.bx = BAGUI.hx = BAGUI.ox = BAGUI.fx = sx; BAGUI.by = by; BAGUI.hy = hy; BAGUI.oy = hoe ? oy : -99; BAGUI.fy = snack ? fy : -99;
+    const slot = (x, y, on, spr, dx, dy, pk = 0) => {
+      h.globalAlpha = on ? 0.3 : 0.16 + pk * 0.3; h.fillStyle = on ? PAL.white : pk > 0.05 ? PAL.yellow : PAL.ink; h.fillRect(x + 1, y, SLOT - 2, SLOT); h.fillRect(x, y + 1, SLOT, SLOT - 2);
+      h.globalAlpha = on ? 0.9 : 0.4 + pk * 0.6; h.fillStyle = on || pk > 0.05 ? PAL.yellow : PAL.white;
       h.fillRect(x + 2, y, SLOT - 4, 1); h.fillRect(x + 2, y + SLOT - 1, SLOT - 4, 1); h.fillRect(x, y + 2, 1, SLOT - 4); h.fillRect(x + SLOT - 1, y + 2, 1, SLOT - 4);
       h.fillRect(x + 1, y + 1, 1, 1); h.fillRect(x + SLOT - 2, y + 1, 1, 1); h.fillRect(x + 1, y + SLOT - 2, 1, 1); h.fillRect(x + SLOT - 2, y + SLOT - 2, 1, 1);
-      h.globalAlpha = 1; if (spr) drawSprTL(h, spr, x + ((SLOT - spr.w) >> 1) + dx, y + ((SLOT - spr.h) >> 1) + dy);
+      h.globalAlpha = 1; if (spr) drawPulse(h, spr, x + ((SLOT - spr.w) >> 1) + dx, y + ((SLOT - spr.h) >> 1) + dy, pk);
     };
-    const bump = BAG.bump > 0 ? Math.round(Math.sin(BAG.bump * 30)) - 1 : 0, shake = BAG.full > 0 ? Math.round(Math.sin(BAG.full * 50)) : 0;
+    // the bag only pulses when something lands in it, or when it is full; the hammer when there is something to make
+    const bagPk = BAG.bump > 0 ? Math.sin(Math.PI * clamp(BAG.bump / 0.35, 0, 1)) : BAG.full > 0 || Inv.slots() >= BAG_CAP ? Nudge.wave() : 0;
     const bagOn = BAG.open && BAG.mode === 0 && BAG.page !== 'build', hamOn = (BAG.open && BAG.mode === 0 && BAG.page === 'build') || (Build.on && Build.b !== PLOT), hoeOn = Build.on && Build.b === PLOT;
-    slot(sx, by, bagOn, SPR.h_bag, shake, bump);
-    slot(sx, hy, hamOn, SPR.h_ham, 0, hamOn ? -1 : 0);
+    slot(sx, by, bagOn, SPR.h_bag, 0, 0, bagOn ? 0 : bagPk);
+    slot(sx, hy, hamOn, SPR.h_ham, 0, hamOn ? -1 : 0, hamOn || BAG.open ? 0 : Nudge.hammer());
     if (hoe) slot(sx, oy, hoeOn, SPR.h_hoe, 0, hoeOn ? -1 : 0);
     if (G.mapPin) { const s = SPR.m_map; slot(sx, my, MapUI.open, null, 0, 0); h.drawImage(atlas, s.x, s.y, s.w, s.h, sx + ((SLOT - s.w * 2) >> 1), my + ((SLOT - s.h * 2) >> 1), s.w * 2, s.h * 2); }
     if (snack) {   // eat: the item at 2x inside the slot, nudging gently
       const s = SPR[ITEMS[snack].icon], bob = Math.round(Math.sin(G.clock * 4)) * (G.needs.hunger < NEED.hungry ? 1 : 0); slot(sx, fy, false, null, 0, 0);
       h.drawImage(atlas, s.x, s.y, s.w, s.h, sx + ((SLOT - s.w * 2) >> 1), fy + ((SLOT - s.h * 2) >> 1) + bob, s.w * 2, s.h * 2);
       const n = G.inv[snack] | 0; if (n > 1) numOut(h, Math.min(9, n), sx + SLOT - 5, fy + SLOT - 7); }
-    const dot = (y) => { h.fillStyle = PAL.berry; h.fillRect(sx + SLOT - 4, y + 1 + (((G.clock * 3) | 0) & 1), 3, 3); };
-    if (BAG.newRec.cook && !bagOn) dot(by); if (BAG.newRec.build && !hamOn) dot(hy);
-    if (Inv.slots() >= BAG_CAP && !(BAG.full > 0 && ((G.clock * 10) | 0) & 1)) drawOut(h, SPR.x_full, sx + SLOT - 6, by + SLOT - 6);
     BAGUI.cur = null; BAGUI.rot = null;
     if (Build.on && Build.b !== PLOT) {   // what the hammer is holding, in a little bubble: tap it to switch to the next thing you can build
       const ic = SPR[Build.b.icon], bw = Math.max(ic.w, 7) + 5, bh = ic.h + 5, bx = sx + ((SLOT - bw) >> 1), byy = BAGUI.top - bh - 3 + (BAGUI.swap > 0 ? -1 : 0);
@@ -3285,8 +3304,8 @@ function drawHUD0() {
   if (TOAST.on) {
     h.globalAlpha = clamp(TOAST.t < 0.25 ? TOAST.t / 0.25 : TOAST.t > 2.1 ? (2.6 - TOAST.t) / 0.5 : 1, 0, 1);
     const y = SAFE.t + 24 - Math.round((1 - Math.min(1, TOAST.t * 4)) * 3);
-    textSh(h, TOAST.s, (lowW - textW(TOAST.s)) >> 1, y);
-    if (TOAST.s2) { h.globalAlpha *= 0.75; textSh(h, TOAST.s2, (lowW - textW(TOAST.s2)) >> 1, y + textH() + 2); }
+    textO(h, TOAST.s, (lowW - textW(TOAST.s)) >> 1, y, 0, 1);
+    if (TOAST.s2) { h.globalAlpha *= 0.75; textO(h, TOAST.s2, (lowW - textW(TOAST.s2)) >> 1, y + textH() + 2, 0, 1); }
     h.globalAlpha = 1;
   }
   if (SkyMenu.k > 0) SkyMenu.draw(h);   // tilting up to the sky (or back down)
@@ -3441,7 +3460,7 @@ function save() {
     const ents = [];
     for (let i = 0; i < E.length; i++) { const e = E[i]; if (e.def.sw === 0 && !e.def.action && e.type !== 'boulder') continue; if (e.st || e.fuel > 0 || (e.type === 'tree' && e.hp !== e.def.hits)) ents.push([i, e.st, Math.round(e.tm), Math.round(e.fuel), e.hp]); }
     localStorage.setItem(CFG.SAVE_KEY, JSON.stringify({ v: 8, build: CFG.BUILD, seed: SEED, p: [Math.round(P.x), Math.round(P.y)], inv: G.inv, needs: G.needs, time: G.time, day: G.day,
-      xp: G.xp, lv: G.lv, quest: G.quest | 0, seen: G.seen, exp: MapUI.pack(), dur: G.dur, water: G.water | 0, lastSeed: G.lastSeed || '', known: G.known, stats: G.stats, hints: G.hints, homeBed: G.homeBed, mapPin: !!G.mapPin, camps: G.camps, homeCamp: G.homeCamp, vol: G.vol, gen: 4,
+      xp: G.xp, lv: G.lv, seen: G.seen, exp: MapUI.pack(), dur: G.dur, water: G.water | 0, lastSeed: G.lastSeed || '', known: G.known, stats: G.stats, hints: G.hints, homeBed: G.homeBed, mapPin: !!G.mapPin, camps: G.camps, homeCamp: G.homeCamp, vol: G.vol, gen: 4,
       placed: PLACED.map(e => [e.type, e.x, e.y, e.inv || 0, e.v | 0, e.gone | 0, e.rich | 0]), ents }));
   } catch (e) { }
 }
@@ -3482,7 +3501,7 @@ async function boot() {
   G.fresh = !sv;
   if (sv) {
     P.x = sv.p[0]; P.y = sv.p[1]; G.inv = sv.inv || {}; Object.assign(G.needs, sv.needs); G.time = sv.time; G.day = sv.day;
-    G.xp = sv.xp || {}; G.lv = sv.lv || {}; G.dur = sv.dur || {}; G.seen = sv.seen || {}; G.quest = sv.quest | 0; if (sv.exp) MapUI.unpack(sv.exp); G.mapPin = !!sv.mapPin; G.water = sv.water | 0; G.lastSeed = sv.lastSeed || ''; G.known = sv.known || {}; Object.assign(G.stats, sv.stats); G.hints = sv.hints || {}; G.homeBed = sv.homeBed ?? -1; G.camps = sv.camps || []; G.homeCamp = sv.homeCamp ?? -1; G.vol = sv.vol ?? 3;
+    G.xp = sv.xp || {}; G.lv = sv.lv || {}; G.dur = sv.dur || {}; G.seen = sv.seen || {}; if (sv.exp) MapUI.unpack(sv.exp); G.mapPin = !!sv.mapPin; G.water = sv.water | 0; G.lastSeed = sv.lastSeed || ''; G.known = sv.known || {}; Object.assign(G.stats, sv.stats); G.hints = sv.hints || {}; G.homeBed = sv.homeBed ?? -1; G.camps = sv.camps || []; G.homeCamp = sv.homeCamp ?? -1; G.vol = sv.vol ?? 3;
     // gen 2 → only planted wheat (plants); gen 3 → every appended entity in order (wheat + builds)
     const recs = sv.gen >= 3 ? (sv.placed || []) : sv.gen === 2 ? (sv.plants || []).map(q => ['wheat', q[0], q[1]]) : [];
     for (const r of recs) restorePlaced(r);
@@ -3493,7 +3512,7 @@ async function boot() {
   Time.update(0);
   CAM.x = P.x; CAM.y = P.y - 3;
   Post.init(); resize();
-  window.__ts = { Say, CINE, Contact, low: () => [lowW, lowH], textPx: s => text(document.createElement('canvas').getContext('2d'), s, 0, -99, 0), SkyMenu, WCache, hiddenEnt, flatBox, dpr: () => dprUsed, terrAt, isWater, floorAt, rebuildCover, fpBox, FLOOR, wgrid, findStair, carveStair, stairBox, CLIFF0, sc: () => scale, hgt, terr, GWv: GW, LV, CLIFF, RAMP, RELIEF, lvAt, nearCliff, mineRock, text, textW, buildTTFAtlas, TXT, setLang, L, Quest, QUESTS, NewTag, Title, Hint, HINTS, ISLETS: () => ISLETS, Fauna, Weather, MapUI, EXP, Roofs, underRoof, Cards, clearStump, indexEntities, tapTarget, frontSoil, Snack, NEED, PLOT, Farm, Tools, CRAFTS, CROPS, TILL_SPOT, plantSeed, listOf, rowState, Diving, GEN: () => [GEN_N0, GEN_NX], Discover, RPOP, PSPR, getAtlas: () => atlas, SPR, G, P, E, Input, Fishing, Sleep, ACTIONS, BAG, Bag, SHD, CAM, SUN, terrAt, BAGUI, addEnt, Inv, Build, BUILDS, PLACED, FLOOR, covered, save, loadSave, stacks, updateFocus, blocked, RECIPES };
+  window.__ts = { Say, CINE, Contact, low: () => [lowW, lowH], textPx: s => text(document.createElement('canvas').getContext('2d'), s, 0, -99, 0), SkyMenu, WCache, hiddenEnt, flatBox, dpr: () => dprUsed, terrAt, isWater, floorAt, rebuildCover, fpBox, FLOOR, wgrid, findStair, carveStair, stairBox, CLIFF0, sc: () => scale, hgt, terr, GWv: GW, LV, CLIFF, RAMP, RELIEF, lvAt, nearCliff, mineRock, text, textW, buildTTFAtlas, TXT, setLang, L, Title, Hint, HINTS, ISLETS: () => ISLETS, Fauna, Weather, MapUI, EXP, Roofs, underRoof, Cards, clearStump, indexEntities, tapTarget, frontSoil, Snack, NEED, PLOT, Farm, Tools, CRAFTS, CROPS, TILL_SPOT, plantSeed, listOf, rowState, Diving, GEN: () => [GEN_N0, GEN_NX], Discover, RPOP, PSPR, getAtlas: () => atlas, SPR, G, P, E, Input, Fishing, Sleep, ACTIONS, BAG, Bag, SHD, CAM, SUN, terrAt, BAGUI, addEnt, Inv, Build, BUILDS, PLACED, FLOOR, covered, save, loadSave, stacks, updateFocus, blocked, RECIPES };
   let last = performance.now(), dtS = 1 / 60;
   function frame(now) {
     requestAnimationFrame(frame);

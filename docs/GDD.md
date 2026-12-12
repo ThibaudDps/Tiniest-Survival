@@ -27,6 +27,7 @@ Le joueur incarne un héros cliché (le gros dur à la Schwarzenegger qui débar
 - L'écran est une fenêtre : plus de monde visible en paysage ou en portrait ✅.
 - **Interactions par proximité** : l'action n'apparaît que s'il y a quelque chose à faire, avec un indicateur sur l'objet ciblé ✅.
 - **Tuto diégétique** : messages courts en haut de l'écran, une seule fois (« Drag to move », « Tap to fish »…) ✅.
+- **Nudges** ✅ : objet verrouillé = bulle de l'outil (sans ingrédients). Aucun badge : une icône pulse quand il y a quelque chose à faire (sac : objet reçu ou plein ; marteau : un craft devient possible). Si le joueur insiste, le héros glisse un indice (backseat). Pas de bannière d'objectifs.
 - **Mode cinématique** : après 12 s sans rien faire, l'ATH s'efface et la caméra tourne lentement autour du héros. Tout toucher ramène l'ATH ✅.
 
 ## 4. Boucle de jeu
@@ -120,7 +121,8 @@ Ensuite, une ligne de cadrage : « C'est quand même ma vie qui est en jeu. »
 Voir `REPLIQUES.md` pour le ton et les règles. Les textes vivent dans le carnet `SAY_LINES` du jeu.
 
 - Affichage : texte qui s'écrit lettre par lettre au-dessus du héros, même police que le tuto, petit son de voix grave.
-- Fréquence : **au plus 1 action sur 3**, jamais deux répliques à moins de 12 s. Les refus (pas d'outil, sac plein) parlent à chaque fois.
+- Fréquence : **au plus 1 action sur 3**, jamais deux répliques à moins de 20 s. Un même refus (pas d'outil) ne reparle pas avant 25 s (sac plein : 20 s) ; la bulle d'outil prend le relais.
+- Lisibilité : répliques et messages de tuto ont un **contour** sombre (lisible sur sable et fonds clairs) ✅.
 - Personnages récurrents : le lapin s'appelle **Daxter** (rare : Pikachu).
 
 ## 7. Narration (en cours) 🟡

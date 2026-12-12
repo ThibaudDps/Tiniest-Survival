@@ -7,6 +7,17 @@ Les répliques sont stockées dans le jeu (`SAY_LINES`, chercher `RÉPLIQUES DU 
 - Il mesure 8 pixels dans un monde cozy. **Le monde ne lui répond jamais** : l'arbre, le poisson, la poule restent muets. Ce silence rend ses grandes déclarations ridicules.
 - Il est parfois lucide sur le fait d'être dans un jeu (4ᵉ mur).
 
+## La voix (règle principale)
+Il ne corrige jamais le joueur : il est dans la même galère, et il dit des choses sorties de leur contexte, drôles par l'absurde.
+
+1. La vanne vise lui-même ou le monde, **jamais le joueur**. Pas de reproche.
+2. Il dit « je » ou « on » (« On est pas dans Minecraft »), pas « tu ».
+3. Quand quelque chose bloque, il y a **toujours un petit indice** (hache, pioche, établi), compréhensible même si la blague tombe à plat.
+4. On met sur la piste, on n'explique pas tout : la logique du genre (ressources → établi → outils) est déjà connue.
+5. Si le joueur bloque encore, il blague moins et aide plus.
+
+Trois gestes, à alterner : **la théorie absurde** (« Si c'est pas une table ouija… »), **le faux souvenir** (« Mamie mentait. »), **la tendresse qui lui échappe** (« Désolé, l'arbre. »).
+
 ## Le ton
 - **Bas du front mais réfléchi.** Jamais vulgaire. Pas de gros mots : des faux jurons (« zut ») ou une fin coupée (« une flèche dans le c… »).
 - **Références détournées, jamais citées telles quelles.** On commence comme l'original, on finit autrement (« Impossible de dormir, il y a un monstre dans le coin. Moi. »).

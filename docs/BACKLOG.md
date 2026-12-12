@@ -11,6 +11,7 @@
 - [ ] Sortir le carnet de répliques dans un fichier séparé (`lines.js`) pour l'éditer sans toucher au code.
 
 ## Pistes à creuser
+- **Gag de la liste de courses** (plus tard) : une bannière d'objectifs apparaît façon jeu classique, et le héros refuse d'avoir une liste de courses à suivre (et la fait disparaître). La bannière n'a plus d'autre usage.
 - **Soif** + noix de coco comme gourde.
 - **Voyage d'île en île** façon Stranded Deep.
 - **Grottes** (le héros refuse d'y entrer ; s'il y est forcé : « Je l'avais dit. »).
