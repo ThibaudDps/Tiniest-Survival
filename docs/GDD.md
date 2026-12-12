@@ -133,3 +133,10 @@ Pas d'histoire classique : le récit, c'est le héros qui commente son propre je
 - Sons entièrement synthétisés (WebAudio).
 - FR / EN (choix dans le menu, sinon langue du téléphone).
 - Sauvegarde locale (localStorage), effacée à chaque build pendant le développement.
+
+## Poules (ajouté le 12 déc. 2026, BUILD -05)
+
+- Pas de blé, pas d'œuf : une poule affamée montre une bulle blé ; 1 blé = 2 œufs environ 45 s plus tard. Aucune punition.
+- Une poule nourrie est apprivoisée (sauvegardée), suit le héros jusqu'à la ponte (seulement si on l'a nourrie ; pas de rebelle).
+- Enclos fermé (clôtures + porte) : elle s'y installe. La porte s'ouvre et se ferme au toucher et pulse tant qu'elle est ouverte avec une poule apprivoisée à côté.
+- Déplacer un objet placé : maintenir le doigt dessus, ou n'importe où quand il a le focus.

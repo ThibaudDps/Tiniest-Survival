@@ -16,6 +16,8 @@ Il ne corrige jamais le joueur : il est dans la même galère, et il dit des cho
 4. On met sur la piste, on n'explique pas tout : la logique du genre (ressources → établi → outils) est déjà connue.
 5. Si le joueur bloque encore, il blague moins et aide plus.
 
+Formule récurrente : **l'horoscope** (« L'horoscope me dit : [chose à faire]. Typique des Poissons, ça. »), le signe peut changer.
+
 Trois gestes, à alterner : **la théorie absurde** (« Si c'est pas une table ouija… »), **le faux souvenir** (« Mamie mentait. »), **la tendresse qui lui échappe** (« Désolé, l'arbre. »).
 
 ## Le ton
@@ -48,3 +50,12 @@ Refus : arbre, souche, sac plein · Actions : couper, miner, pêcher, feu, craft
 ## Écartées (à ne pas réintroduire)
 - Références à « Inachevés » (Orelsan/Gringe) : c'était un test.
 - « Je suis un survivant, pas un spéléologue », « Règle n°1 : ne jamais creuser tout droit », Lunker, Fallout 4, références Dark Souls en trop (mimic, « VOUS ÊTES MORT »).
+
+## Besoins : répliques validées (12 déc. 2026, pas encore dans le jeu)
+
+| Besoin | Alerte | Critique |
+|---|---|---|
+| Faim | J’ai un petit creux. On se fait un resto ? / Mon ventre propose une réunion. | Miam, un arbre. / Ce caillou a l’air trop appétissant. |
+| Froid | Mes orteils demandent leur mutation. / Fait pas chaud. Un feu, ça se tente ? | Pas loin d’être un glaçon. / Je suis actuellement au rayon surgelés. Il me faut un feu. |
+| Chaud | On laisse dorer à feu doux. Thermostat 6. / J’ai soif. Genre, très soif. | Je cuis. Littéralement. / Ça sent bon le cochon grillé. Ah, c’est moi. |
+| Fatigue | Je ferais bien une sieste. / On couperait pas le jeu pour aller se pieuter ? | J’ai le marchand de sable au tél. Il veut me voir maintenant. / Ça va être tout noir ! |

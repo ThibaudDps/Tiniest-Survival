@@ -49,7 +49,7 @@ const CFG = {
   SAT: 1.15, CONTRAST: 1.06,
   MAT_W: 96, MAT_H: 46,
   SAVE_KEY: 'tiniest-survival-v8', SAVE_EVERY: 8,
-  BUILD: '2026-12-12-03', RESET_ON_UPDATE: true,   // dev phase: a new BUILD wipes the save (set false at release: migrations take over)
+  BUILD: '2026-12-12-05', RESET_ON_UPDATE: true,   // dev phase: a new BUILD wipes the save (set false at release: migrations take over)
 };
 const WPX = CFG.TILE * CFG.WORLD_TILES;  // 768
 const GW = WPX / CFG.CELL;               // 384
@@ -239,11 +239,11 @@ const CROPS = {
 };
 // Workbench crafts (TOOLS page, only by a workbench)
 const CRAFTS = [   // bench = only by a workbench; key = revealed when that item first enters the bag
-  { id:'rod',    in:[['wood',2], ['fiber',3]],               out:'i_rod',    item:'rod',    key:'fiber' },
+  { id:'rod',    in:[['wood',2], ['rope',1]],                out:'i_rod',    item:'rod',    key:'fiber' },
   { id:'rope',   in:[['fiber',3]],                            out:'i_rope',   item:'rope',   key:'fiber' },
   { id:'axe',    in:[['wood',3], ['stone',3], ['fiber',2]],   out:'a_axe',    item:'axe',    bench:true },
   { id:'hoe',    in:[['wood',2], ['stone',2], ['fiber',1]],   out:'i_hoe',    item:'hoe',    bench:true },
-  { id:'bucket', in:[['wood',4], ['fiber',2]],                out:'i_bucket', item:'bucket', bench:true },
+  { id:'bucket', in:[['wood',4], ['rope',1]],                 out:'i_bucket', item:'bucket', bench:true },
   { id:'frod',   in:[['shell',2], ['fiber',2]], needs:'rod',    out:'i_frod',   item:'frod',   bench:true, key:'shell' },
   { id:'raft',   in:[['wood',8], ['rope',2]],                 out:'i_raft',   item:'raft',   bench:true, key:'rope' },
   { id:'pick',   in:[['wood',3], ['stone',4], ['rope',1]],    out:'i_pick',   item:'pick',   bench:true, key:'rope' },
@@ -325,7 +325,7 @@ const RES = {
   fence:   { solid:3, action:null, sw:6, fp:[4,3,1], fpV:[2,7,1] },
   wall:    { solid:3, action:null, sw:9, fp:[4,3,1], fpV:[2,7,1] },   // house: walls on cell edges like fences
   window:  { solid:3, action:null, sw:9, fp:[4,3,1], fpV:[2,7,1] },
-  door:    { solid:0, action:null, sw:6, fp:[4,3,1] },
+  door:    { solid:0, action:'gate', sw:6, fp:[4,3,1] },
   roof:    { solid:0, action:null, sw:0 },                         // thatch tile over a 16px floor tile, drawn up high
   chest:   { solid:4, action:'chest', sw:8, fp:[4,7,1], reach:2 },
   stairs:  { solid:0, action:null, sw:0, fp:[7,8,6] },
@@ -335,7 +335,8 @@ const ACTIONS = {
   eat:  { icon:'a_eat',  can: e => e.st === 0, run: e => pickBerries(e) },
   pick: { icon:'a_pick', can: e => e.st === 0, run: e => pickPebble(e) },
   reap: { icon:'i_wheat', can: e => e.st === 0, run: e => reapWheat(e) },
-  egg: { icon:'i_egg', can: a => a.egg <= 0, run: a => Fauna.tap(a) },
+  egg: { icon: a => a.fed ? 'i_egg' : 'i_wheat', can: a => a.fed ? a.egg <= 0 : (G.inv.wheat | 0) > 0, run: a => Fauna.tap(a) },   // no wheat, no egg
+  gate: { icon:'i_door', can: e => Fauna.list.some(a => a.type === 'chicken' && Math.hypot(a.x - e.x, a.y - e.y) < 60), run: e => { e.open = e.open ? 0 : 1; actStart('reach', 0.25); Snd.sfx('place'); save(); } },
   shake: { icon:'i_coconut', can: e => e.st === 0, run: e => { if (Inv.room('coconut') <= 0) { Inv.refuse(); return; } Say.event('coconut'); Inv.add('coconut', 1 + (Math.random() < 0.4 ? 1 : 0), e.x, e.y - 12); e.st = 1; e.tm = e.def.regrow; e.shake = 0.3; actStart('reach', 0.3); burst(e.x, e.y - 14, 5, PC_LEAF); } },
   shell: { icon:'i_shell', can: e => e.st === 0, run: e => { if (Inv.room('shell') <= 0) { Inv.refuse(); return; } Say.event('shell'); Inv.add('shell', 1, e.x, e.y - 2); e.st = 1; e.tm = e.def.regrow; actStart('reach', 0.3); burst(e.x, e.y, 3, PC_SAND); } },
   gather: { icon:'i_wood', can: e => e.st === 0, run: e => gatherWood(e) },
@@ -779,15 +780,22 @@ const SPR_DEFS = {
   shroom: ['.r.','rWr','.W.'],
   grass0: ['L...L','.L.L.','gLgLg'],
   grass1: ['.L.L','L.Lg','gLg.'],
-  boulder: ['...vvk....','..vKKKk.v.','.vKKKKkvKk','vKKKKkkKkk','KKKKkkkkkk','KKkkkkkkka','.aakkkkaa.'],   // one rock for all: flat stable base, gently domed top
+  // rocks: five shapes to mine, chosen by where they stand (see rockSpr)
+  boulder: ['...vvvv...','.vvvKKKK..','.vvKKKKKk.','vvKKKKKKkk','KKKKKKKkkk','.KKKkkkkk.','..aaaaaa..'],   // round
+  boulderG: ['...vvvv....','.vvvKKKKK..','vvKKKKKKKk.','KKKKKKkkkkk','.aaaaaaaaa.'],   // flat, water-worn
+  boulderD: ['..vvv.......','.vvKKK......','vvKKKKk.....','vKKKKKk.vv..','KKKKKkkvKKk.','KKkkkkkKKkkk','.aaaaa.aaaa.'],   // a big one and its little one
+  boulderH: ['..vvv...','.vvKKK..','vvKKKKk.','vKKKKKk.','KKKKKKkk','KKKKKkkk','.KKkkkk.','..aaaa..'],   // tall
+  boulderM: ['...LLLl...','.LLllKlK..','.vlKKKKKk.','vvKKKKKKkk','KKKKKKKkkk','.KKKkkkkk.','..aaaaaa..'],   // mossy
   // ores = the same rock + a few specks of the ore's colour (iron: pale peach)
-  ore: ['...vvk....','..vKKKk.v.','.vKQQKkvKk','vKKKKkkQkk','KKKkQkkkkk','KKkkkkkQka','.aakkkkaa.'],
+  ore: ['...vvvv...','.vvQQKKK..','.vvKKKQQk.','vvKKKKKKkk','KKQQKKKkkk','.KKKkkQQk.','..aaaaaa..'],
+  oreH: ['..vvv...','.vvQQK..','vvKKKKk.','vKKKQQk.','KQQKKKkk','KKKKKkkk','.KKkQQk.','..aaaa..'],
+  oreD: ['..vvv.......','.vQQKK......','vvKKKKk.....','vKKKQQk.vv..','KQQKKkkvQQk.','KKkkkkkKKkkk','.aaaaa.aaaa.'],
   i_stairs: ['......tt','....tttT','....TTT.','..tttT..','..TTT...','tttT....','TTT.....'],
   i_pick: ['..KKK..','.K..Kk.','....tkk','...t..k','..t....','.t.....','t......'],
   i_pick2: ['..OOW..','.O..WO.','....SOO','...t..O','..t....','.t.....','t......'],
   i_flint: ['..OO..','.OWOO.','OOWOOi','.Oiii.'],
   i_ore: ['..vvk..','.vQQKk.','vKKKkQk','KQkkkkk','.aaaaa.'],
-  firepit: ['...KKKK...','.KK.aa.KK.','Kk.aaaa.kk','.kk.aa.kk.','...kkkk...'],
+  firepit: ['...KKKK...','.KKtTTtKK.','KkTttttTkk','.kkTttTkk.','...kkkk...'],
   logs: ['tt..tt','..TT..','Tt..tT'],
   bed: ['.SSSSSSSS.','WWSuSSuSSu','WWSSuSSuSS','SSSSSSSSSS','.uuuuuuuu.'],
   p_sleep: ['.sQWWWtts','.sQWWvTTQ','....s....'],
@@ -895,6 +903,8 @@ function outlineRows(rows) {   // 1px ink ring (4-neighbour) around a sprite
 }
 const PL_LEGS = { d: ['.p..p.','.p....','....p.'], u: ['.p..p.','....p.','.p....'], r: ['.p.p..','p...p.','..pp..'] };
 for (const k of ['d', 'u', 'r']) for (let f = 0; f < 3; f++) SPR_DEFS['p_' + k + f] = outlineRows(PL_BODY[k].concat([PL_LEGS[k][f]]));
+SPR_DEFS.doorO = SPR_DEFS.door.map((r, i) => i < 4 || i === SPR_DEFS.door.length - 1 ? r : 'T.......T');
+SPR_DEFS.doorVO = SPR_DEFS.doorV.map((r, i) => i < 8 || i === SPR_DEFS.doorV.length - 1 ? r : 'T.T');
 const HERO = {"d":{"idle":[".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","...s.Q...","........."],"idle2":[".........",".........",".........","....sQ...","....sQ...","...WWv...","..WWWvv..",".s.WWv.Q.",".s.ttT.Q.",".s.t.T.Q.","...s.Q...","...s.Q...","........."],"w1":[".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","...s.....",".........","........."],"w2":[".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","...s.Q...","........."],"w3":[".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...",".....Q...",".........","........."],"w4":[".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","...s.Q...","........."],"run1":[".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","..t...T..",".s.....Q.",".........",".........","........."],"run2":[".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","....sQ...","....sQ...","........."],"wind":[".........",".........",".........",".s..sQ.Q.",".s..sQ.Q.","..WWWvv..","...WWv...","...WWv...","...ttT...","...t.T...","...s.Q...","...s.Q...","........."],"hit":[".........",".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","........."],"crouch":[".........",".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","........."],"eat":[".........",".........",".........","....sQ...","....sQQ..","..WWWvQ..",".s.WWv...",".s.WWv...",".s.ttT...","...t.T...","...s.Q...","...s.Q...","........."],"cheer":["..s....Q.","..s.sQ.Q.","....sQ...","..WWWvv..","...WWv...","...WWv...","...ttT...","...t.T...","...s.Q...","...s.Q...",".........",".........","........."]},"u":{"idle":[".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","...s.Q...","........."],"idle2":[".........",".........",".........","....sQ...","....sQ...","...WWv...","..WWWvv..",".s.WWv.Q.",".s.ttT.Q.",".s.t.T.Q.","...s.Q...","...s.Q...","........."],"w1":[".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","...s.....",".........","........."],"w2":[".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","...s.Q...","........."],"w3":[".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...",".....Q...",".........","........."],"w4":[".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","...s.Q...","........."],"run1":[".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","..t...T..",".s.....Q.",".........",".........","........."],"run2":[".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","....sQ...","....sQ...","........."],"wind":[".........",".........",".........",".s..sQ.Q.",".s..sQ.Q.","..WWWvv..","...WWv...","...WWv...","...ttT...","...t.T...","...s.Q...","...s.Q...","........."],"hit":[".........",".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","........."],"crouch":[".........",".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","........."],"eat":[".........",".........",".........","....sQ...","....sQQ..","..WWWvQ..",".s.WWv...",".s.WWv...",".s.ttT...","...t.T...","...s.Q...","...s.Q...","........."],"cheer":["..s....Q.","..s.sQ.Q.","....sQ...","..WWWvv..","...WWv...","...WWv...","...ttT...","...t.T...","...s.Q...","...s.Q...",".........",".........","........."]},"r":{"idle":[".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","...s.Q...","........."],"idle2":[".........",".........",".........","....sQ...","....sQ...","...WWv...","..WWWvv..",".s.WWv.Q.",".s.ttT.Q.",".s.t.T.Q.","...s.Q...","...s.Q...","........."],"w1":[".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","...s.....",".........","........."],"w2":[".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","...s.Q...","........."],"w3":[".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...",".....Q...",".........","........."],"w4":[".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","...s.Q...","........."],"run1":[".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","..t...T..",".s.....Q.",".........",".........","........."],"run2":[".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","....sQ...","....sQ...","........."],"wind":[".........",".........",".........",".s..sQ.Q.",".s..sQ.Q.","..WWWvv..","...WWv...","...WWv...","...ttT...","...t.T...","...s.Q...","...s.Q...","........."],"hit":[".........",".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","........."],"crouch":[".........",".........",".........",".........","....sQ...","....sQ...","..WWWvv..",".s.WWv.Q.",".s.WWv.Q.",".s.ttT.Q.","...t.T...","...s.Q...","........."],"eat":[".........",".........",".........","....sQ...","....sQQ..","..WWWvQ..",".s.WWv...",".s.WWv...",".s.ttT...","...t.T...","...s.Q...","...s.Q...","........."],"cheer":["..s....Q.","..s.sQ.Q.","....sQ...","..WWWvv..","...WWv...","...WWv...","...ttT...","...t.T...","...s.Q...","...s.Q...",".........",".........","........."]}};   // tiny flat hero (9x13, no outline, like the world), poses for d/u/r (l = mirrored)
 for (const d of ['d', 'u', 'r']) for (const k in HERO[d]) { SPR_DEFS['hx_' + d + '_' + k] = HERO[d][k]; if (d === 'r') SPR_DEFS['hx_l_' + k] = HERO.r[k].map(r => r.split('').reverse().join('')); }
 
@@ -1066,6 +1076,13 @@ function buildTrees() {
     }
     paint(W, H, CH, grid, 'tp' + v);
   }
+}
+function rockSpr(e) {   // not pure chance: moss by the forest, worn flat by the water, otherwise one shape per patch of ground
+  if (e.rk === undefined) { const h = (Math.imul(e.x >> 6, 73856093) ^ Math.imul(e.y >> 6, 19349663)) >>> 0, odd = ((e.x + e.y) & 7) < 2;   // a few odd ones in each patch
+    const near = f => [[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]].some(d => f(terrAt(e.x + d[0], e.y + d[1])));
+    if (e.type === 'ore') e.rk = ['ore', 'oreH', 'oreD'][(h + (odd ? 1 : 0)) % 3];
+    else e.rk = near(isWater) ? 'boulderG' : near(t => t === T_FOREST) ? 'boulderM' : ['boulder', 'boulderH', 'boulderD'][(h + (odd ? 1 : 0)) % 3]; }
+  return SPR[e.rk];
 }
 function treeSpr(e) { const h = (Math.imul(e.x, 73856093) ^ Math.imul(e.y, 19349663)) >>> 0; return e.v ? SPR['tp' + (h % TREE_P)] : SPR['td' + (h % TREE_D)]; }
 // icon with a soft 1px ink drop for legibility (no frame)
@@ -1268,6 +1285,7 @@ function restorePlaced(r) {   // [type, x, y, inv, v, gone]
   if (type === 'chest') e.inv = r[3] && typeof r[3] === 'object' ? r[3] : {};
   if (r[5] || type !== r[0]) e.gone = 1;
   if (r[6]) e.rich = 1;
+  if (r[7]) e.open = 1;
   if (type === 'stairs' && !e.gone) carveStair(e, true);
   PLACED.push(e); return e;
 }
@@ -1281,6 +1299,8 @@ const Grab = {   // hold a finger on something you built: it comes up in your ha
     for (const e of PLACED) { if (e.gone || !e.built || e.type === 'soil' || !BUILDS.some(q => q.ent === e.type)) continue;
       const bx = fpBox(e.type, e.x, e.y, e.v | 0); if (wx < bx[0] - 4 || wx > bx[1] + 4 || wy < Math.min(bx[2], e.y - 12) - 2 || wy > bx[3] + 4) continue;
       const d = Math.hypot(e.x - wx, e.y - 4 - wy); if (d < bd) { bd = d; best = e; } }
+    const f = G.focus;   // or hold anywhere while a built thing has the focus (a bit longer, so a resting thumb doesn't grab it)
+    if (!best && f && f.built && !f.gone && PLACED.includes(f) && BUILDS.some(q => q.ent === f.type) && G.clock - G.focusAt > 0.3 && performance.now() - Input.t0 > 600) best = f;
     if (!best || Math.hypot(best.x - P.x, best.y - P.y) > 60 || P.sleeping === best) return;
     this.done = true; const e = best, B = BUILDS.find(q => q.ent === e.type);
     if (BAG.chest === e) Bag.close(); e.gone = 1; if (e.type === 'stairs') carveStair(e, false); rebuildCover(); indexEntities();
@@ -1414,7 +1434,7 @@ const G = { seen: {}, dur: {}, water: 0, lastSeed: '', time: CFG.START_TIME, day
 const P = { diving: false, dive: 0, breath: 1, diveLock: false, x: 0, y: 0, fx: 0, fy: 1, dir: 0, ddir: 0, turnT: 0, moving: false, vx: 0, vy: 0, spdK: 0, runK: 0, runT: 0, gait: 0, act: 0, actD: 1, actK: '', rodDX: 0, rodDY: -8, eat: 0, wade: false, swim: false, deepT: 0, swimT: 0, kx: 0, ky: 0, sleeping: null, sleptT: 0, dustT: 0 };
 const CAM = { x: 0, y: 0, l: 0, t: 0, rx: 0, ry: 0, fx: 0, fy: 0, shake: 0, bo: 0 };
 // Idle cinematic: after a while doing nothing, the HUD fades out and the camera drifts slowly around the hero (ASMR mode)
-const CINE = { calm: 0, k: 0, a: 0, ox: 0, oy: 0, WAIT: 12,
+const CINE = { calm: 0, k: 0, a: 0, ox: 0, oy: 0, fx: 0, fy: 0, t: 0, zoom: false, z: 1, WAIT: 12,
   poke() { this.calm = 0; },
   spot() {   // a line about where he stands (or a calm one)
     const t = terrAt(P.x, P.y), spots = [];
@@ -1431,8 +1451,17 @@ const CINE = { calm: 0, k: 0, a: 0, ox: 0, oy: 0, WAIT: 12,
     if (on && this.k === 0) this.say();
     this.k = on ? Math.min(1, this.k + dt / 3) : Math.max(0, this.k - dt * 3);   // 3 s to settle in, ~0.3 s to snap back
     if (this.k <= 0) this.a = 2.356; else this.a += dt * 0.11;                     // starts toward the bottom-left, one lap ≈ 57 s
-    const r = Math.min(lowW, lowH) * 0.2 * easeIO(this.k);
-    this.ox = Math.cos(this.a) * r; this.oy = Math.sin(this.a) * r * 0.7;
+    if (on !== this.zoom && (on || this.k === 0)) { this.zoom = on; resize(); }   // wider view, eased by a CSS scale so nothing jumps
+    const z = this.zoom ? 1 + (this.z - 1) * (1 - easeIO(this.k)) : 1, st = document.getElementById('stage').style;
+    st.transformOrigin = '50% ' + CFG.FOCUS_Y * 100 + '%'; st.transform = z > 1.001 ? 'scale(' + z.toFixed(4) + ')' : '';
+    // the camera circles the hero, and now and then drifts to a nearby rabbit or hen
+    if (this.k <= 0) { this.fx = this.fy = this.ox = this.oy = 0; this.t = 0; return; }
+    const m = Math.min(lowW, lowH); let tx = Math.cos(this.a) * m * 0.2, ty = Math.sin(this.a) * m * 0.14;
+    this.t += dt;
+    if (on && (this.t % 18) > 9) { let best = null, bd = m * 0.6; for (const q of Fauna.list) { const d = Math.hypot(q.x - P.x, q.y - P.y); if (d < bd) { bd = d; best = q; } }
+      if (best) { tx = clamp(best.x - P.x, -m * 0.3, m * 0.3); ty = clamp(best.y - P.y, -m * 0.35, m * 0.35); } }
+    const e = 1 - Math.exp(-dt * 0.9); this.fx += (tx - this.fx) * e; this.fy += (ty - this.fy) * e;
+    this.ox = this.fx * easeIO(this.k); this.oy = this.fy * easeIO(this.k);
   },
 };
 const SUN = { x: 1, elev: 0.5, moon: false, sdx: 0, alpha: 0.2 };
@@ -1537,6 +1566,7 @@ const Nudge = { seen: {}, keys: [], chk: 0, since: 0,
     const out = [], built = t => PLACED.some(e => e.type === t && !e.gone), cost = id => BUILDS.find(b => b.id === id).costO;
     if (!built('bench') && !(G.stats.built | 0) && has(cost('bench'))) out.push('bench');
     for (const id of ['rod', 'axe', 'pick', 'hoe']) { const c = CRAFTS.find(q => q.id === id); if (!Tools.has(id) && (!c.key || G.known['c_' + id]) && (!c.bench || built('bench')) && recipeReady(c)) out.push(id); }
+    if (!Tools.has('rod') && !G.inv.rope && (G.inv.fiber | 0) >= 3 && (G.inv.wood | 0) >= 2) out.push('rope');   // the rod starts with a rope
     if (G.known.camp && !G.camps.length && has(cost('camp'))) out.push('camp');
     if (G.known.bed && !built('bed') && !G.stats.beds && has(cost('bed'))) out.push('bed');
     return out;
@@ -1552,7 +1582,7 @@ const Nudge = { seen: {}, keys: [], chk: 0, since: 0,
 };
 // Backseat: when the player keeps bumping into the same thing, the hero drops a hint, right after his own line
 const BACKSEAT = {
-  bench:  { fr: ['Mon horoscope dit : établi.|Après, il parle de hache.'], en: ['My horoscope says: workbench.|Then it mentions an axe.'] },
+  bench:  { fr: ['L’horoscope me dit : établi.|Typique des Poissons, ça.'], en: ['My horoscope says: workbench.|Such a Pisces thing.'] },
   axe:    { fr: ['Si c’est pas une table ouija,|on y fait sûrement des haches.'], en: ['Unless that’s a ouija board,|it probably makes axes.'] },
   pick:   { fr: ['J’ai rêvé d’un établi, d’une|corde et d’une pioche. Louche.'], en: ['I dreamt of a workbench, rope|and a pickaxe. Suspicious.'] },
   full:   { fr: ['Mon dos vote pour un coffre.|Je suis de son avis.'], en: ['My back votes for a chest.|I’m siding with it.'] },
@@ -1651,7 +1681,8 @@ const HINTS = [   // shown in a thought bubble when they apply (once each, or ag
   { id: 'move', icon: 'h_move', when: () => !G.stats.moved && G.clock > 2, every: 9 },
   { id: 'food', icon: 'bush', when: () => G.needs.hunger < NEED.snack && !Snack.pick(), every: 60 },
   { id: 'fire', icon: 'i_camp', when: () => Time.night() > 0.5 && G.needs.warmth < 60 && !G.nearFire && !Roofs.inside, every: 50 },
-  { id: 'rod', icon: 'i_rod', when: () => (G.inv.fiber | 0) >= 3 && !Fishing.rod() && Fishing.probe(12), every: 90 },
+  { id: 'rod', icon: 'i_rod', when: () => ((G.inv.fiber | 0) >= 3 || (G.inv.rope | 0) > 0) && !Fishing.rod() && Fishing.probe(12), every: 90 },
+  { id: 'pen', icon: 'i_fence', when: () => Fauna.list.some(a => a.tame && !a.penned), every: 120 },
   { id: 'bag', icon: 'i_bag', when: () => Inv.slots() >= BAG_CAP - 1 && !Bag.nearChest(), every: 90 },
 ];
 const Hint = { cur: null, t: 0, chk: 3, last: {},
@@ -2214,7 +2245,7 @@ function updateFocus() {
         const s = d - ((dx * P.fx + dy * P.fy) / (d || 1)) * 7 + (e.def.pri || 0) + (needsTool(e) ? 4 : 0);   // a locked thing gives way to what can be picked up
         if (s < bestS) { bestS = s; best = e; }
       } } }
-  for (const a of Fauna.list) { if (a.type !== 'chicken' || a.egg > 0 || lvAt(a.x, a.y) !== lvAt(P.x, P.y)) continue; const dx = a.x - P.x, dy = a.y - 2 - P.y, d = Math.hypot(dx, dy); if (d > CFG.INTERACT_R + 2) continue;
+  for (const a of Fauna.list) { if (a.type !== 'chicken' || !ACTIONS.egg.can(a) || lvAt(a.x, a.y) !== lvAt(P.x, P.y)) continue; const dx = a.x - P.x, dy = a.y - 2 - P.y, d = Math.hypot(dx, dy); if (d > CFG.INTERACT_R + 2) continue;
     const sc = d - ((dx * P.fx + dy * P.fy) / (d || 1)) * 7; if (sc < bestS) { bestS = sc; best = a; } }
   const fc = Fishing.candidate();
   if (fc && Math.hypot(fc.x - P.x, fc.y - P.y) - 7 < bestS) best = fc;
@@ -2322,32 +2353,54 @@ const MapUI = {
 };
 // ---- Living world: rabbits (flee), wild chickens (tap → egg now and then), crabs on the beach
 const ANIMALS = { rabbit: { ground: [T_GRASS, T_FOREST], speed: 10, flee: 30, fleeSpeed: 48, spr: 'rab' },
-  chicken: { ground: [T_GRASS], speed: 6, flee: 12, fleeSpeed: 22, spr: 'chk', egg: 90 },
+  chicken: { ground: [T_GRASS], speed: 6, flee: 12, fleeSpeed: 22, spr: 'chk', egg: 45 },
   crab: { ground: [T_SAND, T_WADE], speed: 8, flee: 22, fleeSpeed: 26, spr: 'crb', side: true } };
 const Fauna = {
   list: [], spawnT: 1,
   update(dt) {
     this.spawnT -= dt;
-    if (this.spawnT <= 0 && this.list.length < 8) { this.spawnT = 1.5;
-      const a = Math.random() * 6.283, d = 90 + Math.random() * 60, x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d, t = terrAt(x, y), night = Time.night();
+    if (this.spawnT <= 0 && this.list.filter(a => !a.tame).length < 8) { this.spawnT = 1.5;
+      const a = Math.random() * 6.283, d = (CINE.zoom ? 170 : 90) + Math.random() * 55, x = P.x + Math.cos(a) * d, y = P.y + Math.sin(a) * d, t = terrAt(x, y), night = Time.night();
       const type = t === T_SAND ? 'crab' : t === T_GRASS && Math.random() < 0.35 ? 'chicken' : (t === T_GRASS || t === T_FOREST) ? 'rabbit' : null;
       if (type && !(night > 0.6 && type !== 'crab') && !blocked(x, y)) this.list.push({ def: { action: type === 'chicken' ? 'egg' : null, reach: 0 }, st: 0, type, x, y, vx: 0, vy: 0, t: Math.random() * 2, dir: 1, run: 0, egg: Math.random() * 40 });
     }
     for (let i = this.list.length - 1; i >= 0; i--) {
-      const a = this.list[i], A = ANIMALS[a.type], dx = a.x - P.x, dy = a.y - P.y, d = Math.hypot(dx, dy) || 1;
-      if (d > 230) { this.list.splice(i, 1); continue; }
-      a.t -= dt; a.egg -= dt;
-      if (d < A.flee && !P.sleeping) { a.run = 1.2; a.vx = dx / d * A.fleeSpeed; a.vy = A.side ? 0 : dy / d * A.fleeSpeed; if (A.side) a.vx = (dx >= 0 ? 1 : -1) * A.fleeSpeed; }
+      const a = this.list[i], A = ANIMALS[a.type], dx = a.x - P.x, dy = a.y - P.y, d = Math.hypot(dx, dy) || 1, hen = a.type === 'chicken';
+      if (d > 230 && !a.tame) { this.list.splice(i, 1); continue; }
+      a.t -= dt; a.egg -= dt; if (a.follow > 0) a.follow -= dt;
+      if (hen && (a.chk = (a.chk || 0) - dt) <= 0) { a.chk = 0.5; a.penned = this.penned(a); if (a.penned) a.follow = 0; }
+      const calm = hen && (a.penned || a.tame || (G.inv.wheat | 0) > 0), lured = hen && !a.penned && a.follow > 0 && d < 120;   // only a fed hen follows, until she lays
+      if (lured && !P.sleeping) { const go = d > 13 ? 30 : 0; a.vx = -dx / d * go; a.vy = -dy / d * go; a.run = go ? 0.2 : 0; a.t = 0.3; }
+      else if (d < A.flee && !P.sleeping && !calm) { a.run = 1.2; a.vx = dx / d * A.fleeSpeed; a.vy = A.side ? 0 : dy / d * A.fleeSpeed; if (A.side) a.vx = (dx >= 0 ? 1 : -1) * A.fleeSpeed; }
       else if (a.t <= 0) { a.t = 0.8 + Math.random() * 2.2; const mv = Math.random() < 0.55, an = Math.random() * 6.283; a.vx = mv ? Math.cos(an) * A.speed : 0; a.vy = mv && !A.side ? Math.sin(an) * A.speed * 0.7 : 0; }
       if (a.run > 0) a.run -= dt;
+      const ok = (x, y) => hen ? !this.wall(x, y) : A.ground.includes(terrAt(x, y)) && !blocked(x, y);
       const nx = a.x + a.vx * dt, ny = a.y + a.vy * dt;
-      if (A.ground.includes(terrAt(nx, ny)) && !blocked(nx, ny)) { a.x = nx; a.y = ny; } else { a.vx = -a.vx; a.vy = -a.vy; }
+      if (ok(nx, ny)) { a.x = nx; a.y = ny; } else if (hen && ok(nx, a.y)) { a.x = nx; a.vy = -a.vy; } else if (hen && ok(a.x, ny)) { a.y = ny; a.vx = -a.vx; } else { a.vx = -a.vx; a.vy = -a.vy; }
       if (a.vx) a.dir = a.vx > 0 ? 1 : -1;
     }
+    for (const e of PLACED) if (e.type === 'door' && !e.gone) e.hen = this.list.some(a => a.tame && Math.hypot(a.x - e.x, a.y - e.y) < 70);
   },
+  inDoor(e, x, y) { const f = e.v && e.def.fpV ? e.def.fpV : e.def.fp; return x > e.x - f[0] - 1.5 && x < e.x + f[0] + 1.5 && y > e.y - f[1] - 0.5 && y < e.y + f[2] + 1; },
+  wall(x, y, shut) {   // what stops a hen: anything solid, open water, a closed door (every door when shut)
+    if (blocked(x, y) || (isWater(terrAt(x, y)) && !floorAt(x, y))) return true;
+    for (const e of PLACED) if (e.type === 'door' && !e.gone && (shut || !e.open) && this.inDoor(e, x, y)) return true;
+    return false;
+  },
+  penned(a) {   // flood from the hen: a small closed space with something built around it is her home
+    if (!PLACED.some(e => !e.gone && (e.type === 'fence' || e.type === 'door' || e.type === 'wall') && Math.hypot(e.x - a.x, e.y - a.y) < 90)) return false;
+    const K = 3, seen = new Set(['0,0']), q = [[0, 0]];
+    while (q.length) { const [i, j] = q.pop();
+      for (const [u, v] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) { const k = u + ',' + v; if (seen.has(k) || this.wall(a.x + u * K, a.y + v * K, true)) continue; seen.add(k); q.push([u, v]); if (seen.size > 1200) return false; } }
+    return true;
+  },
+  pack() { return this.list.filter(a => a.tame).map(a => [Math.round(a.x), Math.round(a.y), a.fed ? 1 : 0, Math.max(0, Math.round(a.egg))]); },
+  unpack(L) { for (const q of L || []) this.list.push({ def: { action: 'egg', reach: 0 }, st: 0, type: 'chicken', x: q[0], y: q[1], vx: 0, vy: 0, t: 1, dir: 1, run: 0, tame: true, fed: !!q[2], egg: q[3] }); },
   hit(wx, wy) { for (const a of this.list) if (Math.abs(a.x - wx) < 6 && wy > a.y - 8 && wy < a.y + 2 && Math.hypot(a.x - P.x, a.y - P.y) < 30) return a; return null; },
   tap(a) {
-    if (a.type === 'chicken' && a.egg <= 0) { if (Inv.room('egg') > 0) { Say.event('hen'); Inv.add('egg', 1, a.x, a.y - 4); a.egg = ANIMALS.chicken.egg; Snd.sfx('cluck'); a.t = 0; a.vx = (a.x > P.x ? 1 : -1) * 14; } }
+    if (a.type === 'chicken' && a.fed && a.egg <= 0) { if (Inv.room('egg') > 0) { Say.event('hen'); Inv.add('egg', 2, a.x, a.y - 4); a.fed = false; Snd.sfx('cluck'); save(); } }
+    else if (a.type === 'chicken' && !a.fed && (G.inv.wheat | 0) > 0) { Inv.take('wheat', 1); a.fed = true; a.tame = true; a.egg = ANIMALS.chicken.egg; a.follow = ANIMALS.chicken.egg; actStart('reach', 0.25); burst(a.x, a.y - 3, 4, PC_WOOD); Snd.sfx('cluck'); save(); }
+    else if (a.type === 'chicken' && a.tame) Snd.sfx('cluck');
     else { a.run = 1; a.t = 0.6; a.vx = (a.x > P.x ? 1 : -1) * ANIMALS[a.type].fleeSpeed; Snd.sfx('cluck'); }
   },
   draw(c, cx, cy, ymax, from) {   // y-sorted with the world: draws every animal standing above ymax not drawn yet
@@ -2355,7 +2408,8 @@ const Fauna = {
       const A = ANIMALS[a.type], moving = Math.abs(a.vx) + Math.abs(a.vy) > 0.5, f = moving ? ((G.clock * (a.run > 0 ? 12 : 6)) | 0) & 1 : 0, s = SPR[A.spr + f + (a.dir < 0 ? 'L' : '')];
       const x = Math.round(a.x) - cx, y = Math.round(a.y) - cy; c.fillStyle = SH_STR[6]; c.fillRect(x - 2, y, 5, 1);
       drawSpr(c, s, x, y - (a.type === 'rabbit' && moving && f ? 1 : 0));
-      if (a.type === 'chicken' && a.egg <= 0 && ((G.clock * 2) | 0) & 1) drawSprTL(c, SPR.i_egg, x - 3, y - s.h - 6);   // ready to give an egg
+      const want = a.type === 'chicken' && (a.fed ? (a.egg <= 0 ? SPR.i_egg : null) : (Math.hypot(a.x - P.x, a.y - P.y) < 55 ? SPR.i_wheat : null));   // hungry: wheat ; ready: egg
+      if (want && G.focus !== a && CINE.k === 0) { const bx = x - 5, by = y - s.h - 14 + (((G.clock * 2) | 0) & 1); c.globalAlpha = 0.85; c.fillStyle = PAL.white; c.fillRect(bx + 1, by, 9, 11); c.fillRect(bx, by + 1, 11, 9); c.fillRect(x - 1, by + 11, 2, 2); c.globalAlpha = 1; drawSprTL(c, want, bx + ((11 - want.w) >> 1), by + ((11 - want.h) >> 1)); }
     }
     return this.sorted.length;
   },
@@ -2393,7 +2447,7 @@ const TIPS = [
   { id: 'place', text: 'TAP TO PLACE',      when: () => Build.on && !Build.b.remove, track: () => { const n = G.stats.built | 0; return () => (G.stats.built | 0) > n || !Build.on; } },
   { id: 'make',  text: 'TAP AGAIN TO MAKE', when: () => BAG.open && BAG.recSel !== -1 && BAG.page !== 'cook', track: () => { const sum = () => Object.values(G.inv).reduce((a, b) => a + (b | 0), 0), n = sum(); return () => sum() !== n || !BAG.open; } },
 ];
-const Tips = { update() { if (TOAST.on || TQ.length) return; for (const t of TIPS) if (!G.hints[t.id] && t.when()) { G.hints[t.id] = 1; toast(L('tip.' + t.id), t.two ? L('tip.' + t.id + '2') : '', t.track ? t.track() : null); return; } } };
+const Tips = { update() { if (TOAST.on || TQ.length || CINE.k > 0) return; for (const t of TIPS) if (!G.hints[t.id] && t.when()) { G.hints[t.id] = 1; toast(L('tip.' + t.id), t.two ? L('tip.' + t.id + '2') : '', t.track ? t.track() : null); return; } } };
 const I18N = {
   en: { 'i.wood': 'Wood', 'i.stone': 'Stone', 'i.wheat': 'Wheat', 'i.fish': 'Raw fish', 'i.cookedfish': 'Grilled fish', 'i.bread': 'Flatbread', 'i.berry': 'Berries', 'i.tart': 'Berry tart',
     'i.seed': 'Seeds', 'i.egg': 'Egg', 'i.friedegg': 'Fried egg', 'i.cake': 'Berry cake', 'i.sapling': 'Sapling', 'i.cseed': 'Carrot seeds', 'i.carrot': 'Carrot', 'i.axe': 'Axe', 'i.hoe': 'Hoe',
@@ -2720,7 +2774,8 @@ function drawEntity(c, e, cx, cy, t) {
   switch (e.type) {
     case 'bench': drawSpr(c, SPR.bench, x, y); break;
     case 'wall': drawSpr(c, e.v ? SPR.wallV : SPR.wallH, x, y); break;
-    case 'door': drawSpr(c, e.v ? SPR.doorV : SPR.door, x, y); break;
+    case 'door': { const d = e.open ? (e.v ? SPR.doorVO : SPR.doorO) : (e.v ? SPR.doorV : SPR.door);
+      if (e.open && e.hen && CINE.k === 0) drawPulse(c, d, x - (d.w >> 1), y - d.h, Nudge.wave()); else drawSpr(c, d, x, y); break; }
     case 'window': drawSpr(c, e.v ? SPR.windowV : SPR.window, x, y); break;
     case 'soil': if (e.v && e.st) drawBend(c, SPR[CROPS[e.v].spr[Math.min(3, e.st) - 1]], x, y - 1, 2, windAt(e.x, e.y, t, e.st >= 3 ? 1.2 : 0.5)); break;
     case 'fence': drawSpr(c, e.v ? SPR.fenceV : SPR.fence, x, y); break;
@@ -2745,8 +2800,8 @@ function drawEntity(c, e, cx, cy, t) {
     case 'shellE': drawSpr(c, SPR.shellE, x, y); break;
     case 'log': drawSpr(c, SPR.log, x, y); break;
     case 'snag': drawSpr(c, SPR.snag, x, y); break;
-    case 'boulder': drawSpr(c, SPR.boulder, x, y); break;
-    case 'ore': drawSpr(c, SPR.ore, x, y); break;
+    case 'boulder': drawSpr(c, rockSpr(e), x, y); break;
+    case 'ore': drawSpr(c, rockSpr(e), x, y); break;
     case 'bed':
       if (e.st === 1) drawSpr(c, e.v ? SPR.bedV : SPR.bed, x, y);
       else if (ACTIONS.bed.can(e)) { const ga = c.globalAlpha; c.globalAlpha = ga * (0.3 + 0.15 * Math.sin(t * 4)); drawSpr(c, e.v ? SPR.bedV : SPR.bed, x, y); c.globalAlpha = ga; }
@@ -2773,7 +2828,7 @@ function entTop(e) {
   if (e.type === 'water') return e.y - 4;
   if (e.type === 'chicken') return e.y - 7;
   if (e.type === 'till') return e.y - 6;
-  const s = e.type === 'tree' ? (e.st === 0 ? treeSpr(e) : SPR.snag) : e.type === 'soil' ? SPR.wheat : e.type === 'palm' ? SPR.palm : e.type === 'log' ? SPR.log : e.type === 'snag' ? SPR.snag : e.type === 'bench' ? SPR.bench : e.type === 'chest' ? SPR.chest : e.type === 'bush' ? SPR.bush : e.type === 'wheat' ? SPR.wheat : e.type === 'bed' ? SPR.bed : e.type === 'firepit' ? SPR.logs : SPR.pebble;
+  const s = e.type === 'tree' ? (e.st === 0 ? treeSpr(e) : SPR.snag) : e.type === 'soil' ? SPR.wheat : e.type === 'palm' ? SPR.palm : e.type === 'log' ? SPR.log : e.type === 'boulder' || e.type === 'ore' ? rockSpr(e) : e.type === 'snag' ? SPR.snag : e.type === 'bench' ? SPR.bench : e.type === 'chest' ? SPR.chest : e.type === 'bush' ? SPR.bush : e.type === 'wheat' ? SPR.wheat : e.type === 'bed' ? SPR.bed : e.type === 'firepit' ? SPR.logs : SPR.pebble;
   return e.y - s.h - (e.type === 'firepit' && e.fuel > 0 ? (e.cook >= 0 ? 14 : 6) : 0);
 }
 function line(c, x0, y0, x1, y1) { const dx = x1 - x0, dy = y1 - y0, n = Math.max(Math.abs(dx), Math.abs(dy)) | 0; for (let i = 0; i <= n; i++) c.fillRect(Math.round(x0 + dx * i / (n || 1)), Math.round(y0 + dy * i / (n || 1)), 1, 1); }
@@ -3016,7 +3071,7 @@ function render() {
   }
 }
 function drawFocusBubble(c, cx, cy, t) {   // action bubble above the focused thing, always in front of the hero
-  if (G.focus && G.focus.type === 'water') return;   // fishing shows eddies instead
+  if (CINE.k > 0 || (G.focus && G.focus.type === 'water')) return;   // no bubbles in cinematic; fishing shows eddies instead
   const F = G.focus, dwell = F ? G.clock - (G.focusAt || 0) - (needsTool(F) ? 0 : 0.25) : -1;   // missing tool: the bubble says which one, right away
   if (F && (dwell > 0 || F.type === 'water')) { const k = F.type === 'water' ? 1 : Math.min(1, dwell / 0.18), pop = Math.round((1 - k) * 3), bob = Math.round(Math.sin(t * 6) * 1.2), top = entTop(F) - cy + pop, fx = F.x - cx, ic = iconOf(F); c.globalAlpha = k * (needsTool(F) ? 0.85 : 0.5); drawSprTL(c, SPR.bubble, fx - 4, top - 13 + bob); c.globalAlpha = k; drawSprTL(c, ic, fx - (ic.w >> 1), top - 12 + bob + ((7 - ic.h) >> 1)); c.globalAlpha = 1; }
 }
@@ -3436,7 +3491,8 @@ const Post = {
    ===================================================================== */
 function resize() {
   const cw = window.innerWidth, ch = window.innerHeight; dprUsed = Math.min(window.devicePixelRatio || 1, CFG.DPR_CAP);
-  scale = Math.max(1, Math.round(Math.min(cw, ch) * dprUsed / CFG.TARGET_SHORT));
+  scale = Math.max(1, Math.round(Math.min(cw, ch) * dprUsed / CFG.TARGET_SHORT)); CINE.z = 1;
+  if (CINE.zoom) { const wide = Math.max(2, Math.round(scale / 1.5)); if (wide < scale && Math.max(cw, ch) * dprUsed / wide < WPX - 20) { CINE.z = scale / wide; scale = wide; } }
   lowW = Math.ceil(cw * dprUsed / scale); lowH = Math.ceil(ch * dprUsed / scale); RW = lowW + 2; RH = lowH + 2;
   outW = lowW * scale; outH = lowH * scale;
   pc.width = lc.width = ac.width = rc.width = RW; pc.height = lc.height = ac.height = rc.height = RH; HR = Math.max(1, Math.round(scale / 2)); hud.width = lowW * HR; hud.height = lowH * HR; TXT.k = Math.max(1, Math.min(HR, Math.round(HR * CFG.TEXT_K * 1.15)));
@@ -3461,7 +3517,7 @@ function save() {
     for (let i = 0; i < E.length; i++) { const e = E[i]; if (e.def.sw === 0 && !e.def.action && e.type !== 'boulder') continue; if (e.st || e.fuel > 0 || (e.type === 'tree' && e.hp !== e.def.hits)) ents.push([i, e.st, Math.round(e.tm), Math.round(e.fuel), e.hp]); }
     localStorage.setItem(CFG.SAVE_KEY, JSON.stringify({ v: 8, build: CFG.BUILD, seed: SEED, p: [Math.round(P.x), Math.round(P.y)], inv: G.inv, needs: G.needs, time: G.time, day: G.day,
       xp: G.xp, lv: G.lv, seen: G.seen, exp: MapUI.pack(), dur: G.dur, water: G.water | 0, lastSeed: G.lastSeed || '', known: G.known, stats: G.stats, hints: G.hints, homeBed: G.homeBed, mapPin: !!G.mapPin, camps: G.camps, homeCamp: G.homeCamp, vol: G.vol, gen: 4,
-      placed: PLACED.map(e => [e.type, e.x, e.y, e.inv || 0, e.v | 0, e.gone | 0, e.rich | 0]), ents }));
+      placed: PLACED.map(e => [e.type, e.x, e.y, e.inv || 0, e.v | 0, e.gone | 0, e.rich | 0, e.open | 0]), hens: Fauna.pack(), ents }));
   } catch (e) { }
 }
 function loadSave() { try { const s = JSON.parse(localStorage.getItem(CFG.SAVE_KEY) || 'null'); if (s && CFG.RESET_ON_UPDATE && s.build !== CFG.BUILD) { localStorage.removeItem(CFG.SAVE_KEY); return null; } return s && s.v === 8 ? s : null; } catch (e) { return null; } }
@@ -3500,6 +3556,7 @@ async function boot() {
   }
   G.fresh = !sv;
   if (sv) {
+    Fauna.unpack(sv.hens);
     P.x = sv.p[0]; P.y = sv.p[1]; G.inv = sv.inv || {}; Object.assign(G.needs, sv.needs); G.time = sv.time; G.day = sv.day;
     G.xp = sv.xp || {}; G.lv = sv.lv || {}; G.dur = sv.dur || {}; G.seen = sv.seen || {}; if (sv.exp) MapUI.unpack(sv.exp); G.mapPin = !!sv.mapPin; G.water = sv.water | 0; G.lastSeed = sv.lastSeed || ''; G.known = sv.known || {}; Object.assign(G.stats, sv.stats); G.hints = sv.hints || {}; G.homeBed = sv.homeBed ?? -1; G.camps = sv.camps || []; G.homeCamp = sv.homeCamp ?? -1; G.vol = sv.vol ?? 3;
     // gen 2 → only planted wheat (plants); gen 3 → every appended entity in order (wheat + builds)
