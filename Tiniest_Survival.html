@@ -49,7 +49,7 @@ const CFG = {
   SAT: 1.15, CONTRAST: 1.06,
   MAT_W: 96, MAT_H: 46,
   SAVE_KEY: 'tiniest-survival-v8', SAVE_EVERY: 8,
-  BUILD: '2026-12-12-05', RESET_ON_UPDATE: true,   // dev phase: a new BUILD wipes the save (set false at release: migrations take over)
+  BUILD: '2026-12-12-09', RESET_ON_UPDATE: true,   // dev phase: a new BUILD wipes the save (set false at release: migrations take over)
 };
 const WPX = CFG.TILE * CFG.WORLD_TILES;  // 768
 const GW = WPX / CFG.CELL;               // 384
@@ -197,6 +197,7 @@ const SAY_LINES = {
 const ITEMS = {
   wood:       { name:'WOOD',  icon:'i_wood' },
   stone:      { name:'STONE', icon:'i_stone' },
+  planks:     { name:'PLANKS', icon:'i_planks' },                      // trees felled with the axe: house and raft
   wheat:      { name:'WHEAT', icon:'i_wheat' },
   fish:       { name:'RAW FISH', icon:'i_fish', hint:'COOK IT' },
   cookedfish: { name:'GRILLED FISH', icon:'i_cfish', food:35, stam:30 },
@@ -245,12 +246,11 @@ const CRAFTS = [   // bench = only by a workbench; key = revealed when that item
   { id:'hoe',    in:[['wood',2], ['stone',2], ['fiber',1]],   out:'i_hoe',    item:'hoe',    bench:true },
   { id:'bucket', in:[['wood',4], ['rope',1]],                 out:'i_bucket', item:'bucket', bench:true },
   { id:'frod',   in:[['shell',2], ['fiber',2]], needs:'rod',    out:'i_frod',   item:'frod',   bench:true, key:'shell' },
-  { id:'raft',   in:[['wood',8], ['rope',2]],                 out:'i_raft',   item:'raft',   bench:true, key:'rope' },
+  { id:'raft',   in:[['planks',8], ['rope',2]],                 out:'i_raft',   item:'raft',   bench:true, key:'rope' },
   { id:'pick',   in:[['wood',3], ['stone',4], ['rope',1]],    out:'i_pick',   item:'pick',   bench:true, key:'rope' },
   { id:'pick2',  in:[['flint',3], ['rope',2]], needs:'pick',    out:'i_pick2',  item:'pick2',  bench:true, key:'flint' },
   { id:'axe2',   in:[['flint',2], ['rope',1]], needs:'axe',     out:'a_axe2',   item:'axe2',   bench:true, key:'flint' },
   { id:'hoe2',   in:[['flint',1], ['stone',2], ['fiber',2]], needs:'hoe', out:'i_hoe2', item:'hoe2', bench:true, key:'flint' },
-  { id:'stairs', in:[['wood',6], ['stone',3]],                 out:'i_stairs', item:'stairs', bench:true, key:'stone' },
 ];
 const SKILLS = {
   wood:  { name:'WOODCUTTING', bonus: lv => ({ hitsMinus: (lv - 1) >> 1, extra: lv >= 3 ? 1 : 0 }) },
@@ -276,17 +276,16 @@ const RECIPES = [
 // Buildables (BUILD tab of the hammer menu): placed anywhere with a ghost. bench:true = needs a workbench nearby.
 // ent = RES type created; tile = 16px floor grid; snap = placement grid; rot = follows facing; move = pick a built thing back up.
 const BUILDS = [
-  { id:'bench', ent:'bench',   cost:[['wood',4], ['stone',2]], icon:'i_bench', name:'WORKBENCH', cells:[2,1] },
-  { id:'floor', ent:'floor',   cost:[['wood',2]],              icon:'i_floor', name:'FLOOR', tile:true, bench:true },
+  { id:'bench', ent:'bench',   cost:[['wood',4], ['stone',2]], icon:'i_bench', name:'WORKBENCH', known:'bench', cells:[2,1] },   // revealed by the first lit fire
+  { id:'floor', ent:'floor',   cost:[['planks',2]],            icon:'i_floor', name:'FLOOR', tile:true, bench:true },
   { id:'fence', ent:'fence',   cost:[['wood',1]],              icon:'i_fence', name:'FENCE', cells:[1,1], rot:true, bench:true },
   { id:'bed',   ent:'bed',     cost:[['wheat',3], ['wood',2]], icon:'i_bed',   name:'STRAW BED', known:'bed', key:'wheat', cells:[2,1], spin:true },
-  { id:'chest', ent:'chest',   cost:[['wood',4], ['stone',1]], icon:'i_chest', name:'CHEST', bench:true, cells:[1,1] },
-  { id:'wall',  ent:'wall',    cost:[['wood',2]],              icon:'i_wall',  name:'WALL', cells:[1,1], rot:true, bench:true },
-  { id:'door',  ent:'door',    cost:[['wood',3]],              icon:'i_door',  name:'DOOR', cells:[1,1], rot:true, bench:true },
-  { id:'window', ent:'window', cost:[['wood',2], ['fiber',1]],  icon:'i_window', name:'WINDOW', cells:[1,1], rot:true, bench:true },
-  { id:'roof',  ent:'roof',    cost:[['wood',1], ['wheat',2]], icon:'i_roof',  name:'ROOF', tile:true, bench:true },
-  { id:'camp',  ent:'firepit', cost:[['wood',2], ['stone',3]], icon:'i_camp',  name:'CAMPFIRE', known:'camp', key:'wood', cells:[2,1] },   // key = picking it up reveals it
-  { id:'stairs', ent:'stairs',  cost:[['stairs',1]],            icon:'i_stairs', name:'STAIRS', known:'stairs', key:'stairs', stairs:true },   // set into the cliff in front
+  { id:'chest', ent:'chest',   cost:[['planks',4], ['stone',1]], icon:'i_chest', name:'CHEST', bench:true, cells:[1,1] },
+  { id:'wall',  ent:'wall',    cost:[['planks',2]],            icon:'i_wall',  name:'WALL', cells:[1,1], rot:true, bench:true },
+  { id:'door',  ent:'door',    cost:[['planks',3]],            icon:'i_door',  name:'DOOR', cells:[1,1], rot:true, bench:true },
+  { id:'window', ent:'window', cost:[['planks',2], ['fiber',1]],  icon:'i_window', name:'WINDOW', cells:[1,1], rot:true, bench:true },
+  { id:'roof',  ent:'roof',    cost:[['planks',1], ['wheat',2]], icon:'i_roof',  name:'ROOF', tile:true, bench:true },
+  { id:'camp',  ent:'firepit', cost:[['wood',2], ['stone',3]], icon:'i_camp',  name:'CAMPFIRE', known:'camp', cells:[2,1] },   // revealed by touching a campfire
   { id:'remove', ent:null,     cost:[],                        icon:'x_full',  name:'REMOVE', remove:true },   // stays on until the hammer is tapped
 ];
 // Mat pages = tabs in the mat header. near: only listed while standing by that station.
@@ -331,7 +330,7 @@ const RES = {
   stairs:  { solid:0, action:null, sw:0, fp:[7,8,6] },
 };
 const ACTIONS = {
-  chop: { icon: e => e.st === 1 ? 'i_wood' : 'a_axe', can: e => e.st === 0 || e.st === 1, run: e => e.st === 1 ? clearStump(e) : chopTree(e) },
+  chop: { icon: e => e.st === 1 && !needsTool(e) ? 'i_wood' : 'a_axe', can: e => e.st === 0 || e.st === 1, run: e => e.st === 1 ? clearStump(e) : chopTree(e) },
   eat:  { icon:'a_eat',  can: e => e.st === 0, run: e => pickBerries(e) },
   pick: { icon:'a_pick', can: e => e.st === 0, run: e => pickPebble(e) },
   reap: { icon:'i_wheat', can: e => e.st === 0, run: e => reapWheat(e) },
@@ -339,13 +338,14 @@ const ACTIONS = {
   gate: { icon:'i_door', can: e => Fauna.list.some(a => a.type === 'chicken' && Math.hypot(a.x - e.x, a.y - e.y) < 60), run: e => { e.open = e.open ? 0 : 1; actStart('reach', 0.25); Snd.sfx('place'); save(); } },
   shake: { icon:'i_coconut', can: e => e.st === 0, run: e => { if (Inv.room('coconut') <= 0) { Inv.refuse(); return; } Say.event('coconut'); Inv.add('coconut', 1 + (Math.random() < 0.4 ? 1 : 0), e.x, e.y - 12); e.st = 1; e.tm = e.def.regrow; e.shake = 0.3; actStart('reach', 0.3); burst(e.x, e.y - 14, 5, PC_LEAF); } },
   shell: { icon:'i_shell', can: e => e.st === 0, run: e => { if (Inv.room('shell') <= 0) { Inv.refuse(); return; } Say.event('shell'); Inv.add('shell', 1, e.x, e.y - 2); e.st = 1; e.tm = e.def.regrow; actStart('reach', 0.3); burst(e.x, e.y, 3, PC_SAND); } },
-  gather: { icon:'i_wood', can: e => e.st === 0, run: e => gatherWood(e) },
+  gather: { icon: e => needsTool(e) ? 'a_axe' : 'i_wood', can: e => e.st === 0, run: e => gatherWood(e) },
   mine: { icon: e => e.type === 'ore' ? 'i_pick2' : 'i_pick', can: e => e.st === 0, run: e => { if (!needsTool(e)) return mineRock(e); e.shake = 0.12; actStart('reach', 0.3); Say.event('rockHands'); Backseat.poke('pick'); } },
   till: { icon:'i_hoe', can: e => true, run: e => Farm.till(e) },
   soil: { icon: e => { const a = Farm.act(e); return a === 'sow' ? ITEMS[Farm.seedFor()].icon : a === 'water' ? 'i_bucket' : ITEMS[CROPS[e.v].item].icon; }, can: e => !!Farm.act(e),
           run: e => { const a = Farm.act(e); if (a === 'sow') Farm.sow(e, Farm.seedFor()); else if (a === 'water') Farm.water(e); else if (a === 'harvest') Farm.harvest(e); } },
   cut:  { icon:'i_seed',  can: e => e.st === 0, run: e => cutTall(e) },
-  fire: { icon: e => { const i = cookIndex(e); return i >= 0 ? ITEMS[COOK[i].from].icon : 'i_wood'; }, can: e => cookIndex(e) >= 0 || canFuel(e), run: e => cookIndex(e) >= 0 ? startCook(e) : fuelFire(e) },
+  fire: { icon: e => { if (!G.known.camp) return (G.inv.wood | 0) > 0 ? 'i_wood' : 'i_camp'; const i = cookIndex(e); return i >= 0 ? ITEMS[COOK[i].from].icon : 'i_wood'; }, can: e => !G.known.camp || cookIndex(e) >= 0 || canFuel(e),
+          run: e => !G.known.camp ? tapFire(e) : cookIndex(e) >= 0 ? startCook(e) : fuelFire(e) },
   bed:  { icon: e => e.st ? 'a_sleep' : 'i_ham', can: e => e.st === 1 || (G.known.bed && has(BED_COST)), run: e => e.st ? Sleep.start(e) : buildBed(e) },
   fish: { icon:'i_fish', can: e => true, run: e => Fishing.cast(e) },
   bench: { icon:'a_axe', can: e => true, run: e => Bag.show('craft') },
@@ -795,7 +795,7 @@ const SPR_DEFS = {
   i_pick2: ['..OOW..','.O..WO.','....SOO','...t..O','..t....','.t.....','t......'],
   i_flint: ['..OO..','.OWOO.','OOWOOi','.Oiii.'],
   i_ore: ['..vvk..','.vQQKk.','vKKKkQk','KQkkkkk','.aaaaa.'],
-  firepit: ['...KKKK...','.KKtTTtKK.','KkTttttTkk','.kkTttTkk.','...kkkk...'],
+  firepit: ['...KKKK...','.KKaaaaKK.','Kkaaaaaakk','.kkaaaakk.','...kkkk...'],
   logs: ['tt..tt','..TT..','Tt..tT'],
   bed: ['.SSSSSSSS.','WWSuSSuSSu','WWSSuSSuSS','SSSSSSSSSS','.uuuuuuuu.'],
   p_sleep: ['.sQWWWtts','.sQWWvTTQ','....s....'],
@@ -912,7 +912,8 @@ Object.assign(SPR_DEFS, {
   palm: ['.LL....LL..','LlLL..LLlL.','L..LLLL..LL','...lDlDl...','...LtDL..L.','....Tt.....','....tT.....','....Tt.....','...tT......','...tT......','...Tt......','...tT......','..tTTt.....'],
   palmE: ['.LL....LL..','LlLL..LLlL.','L..LLLL..LL','...lLLl....','...LtL...L.','....Tt.....','....tT.....','....Tt.....','...tT......','...tT......','...Tt......','...tT......','..tTTt.....'],
   shellE: ['.WS.','SWSW','.uu.'],
-  raft: ['.tTtTtTtTtTt.','tTtTtTtTtTtTt','TDTDTDTDTDTDT','tTtTtTtTtTtTt','.DDDDDDDDDDD.'],
+  raft: ['.t...........','.tWWWWWW.....','.tWWWWWWWW...','.tWWWWWWWWW..','.tWWWWWWWW...','.tWWWWWW.....','.t...........','.t...........','.t...........','.t...........','.t...........','.t...........',
+    'GGtGGGDGGGGGG','DDtDDDDDDDDDD','BBBBDBBBBBDBB','DDDDDDDDDDDDD','GGGGGGGGDGGGG','.DDDDDDDDDDD.'],
   h_move: ['..e..','.eee.','e.e.e','..e..','..e..'],
   rab0: ['...H.H','...HH.','.HHHHe','WHHHH.','.H..H.'], rab1: ['...H.H','..HHH.','WHHHHe','.HHHH.','H....H'],
   chk0: ['...X.','..WWe','..WWy','WWWW.','.WWW.','.y.y.'], chk1: ['...X.','..WWe','..WWy','WWWW.','.WWW.','..y..'],
@@ -925,13 +926,14 @@ function thin(id, cols, rows) { const d = SPR_DEFS[id], R = rows || d.map((_, i)
 Object.assign(SPR_DEFS, {
   i_bench: thin('bench', [0, 1, 3, 6, 9, 10, 12, 14, 15], [0, 1, 2, 3, 4, 5, 7, 9, 10]),
   i_bed: thin('bed', [0, 1, 2, 3, 4, 5, 7, 8, 9]),
-  i_camp: thin('firepit', [0, 1, 2, 3, 5, 6, 7, 8, 9]),
+  i_camp: ['....o....','...oo....','...oyo...','..oyyo...','..oyyyo..','.KKoyoKK.','Kkaaaaakk','.kkkkkkk.'],   // lit: readable on its own
   i_chest: thin('chest'),
   i_fence: thin('fence', [0, 1, 2, 3, 4, 6, 7, 8, 9]),
   i_wall: thin('wallH', null, [0, 1, 2, 3, 4, 5, 6, 11]),
   i_door: thin('door', null, [0, 1, 2, 3, 4, 7, 8, 11]),
   i_window: thin('window', null, [0, 3, 4, 5, 6, 7, 8, 9]),
-  i_raft: thin('raft', [0, 1, 2, 3, 6, 9, 10, 11, 12]),
+  i_raft: ['..t......','..tWWW...','..tWWWW..','..tWWW...','..t......','GGtGGGDGG','DDDDDDDDD','BBDBBBBBD','.DDDDDDD.'],
+  i_planks: ['.GGGGGGDG','.DDDDDDDD','BBBDBBBB.','DDDDDDDD.','.GDGGGGGG','.DDDDDDDD'],
   i_wood: thin('log', [0, 1, 2, 3, 5, 7, 8, 9, 10]),
   i_stone: thin('pebble'),
   i_wheat: thin('wheat'),
@@ -1139,15 +1141,16 @@ function text(c, s, x, y, ci) {
     c.save(); c.setTransform(1, 0, 0, 1, 0, 0); for (const ch of ttfStr(s)) { const g = TXT.map[ch] || TXT.map['?']; c.drawImage(TXT.cvs, g.x, ci * TXT.cell, g.w, TXT.cell, dx, dy, g.w * k, TXT.cell * k); dx += g.w * k; } c.restore(); return dx / S; }
   if (TXT.ready) { for (const ch of ttfStr(s)) { const g = TXT.map[ch] || TXT.map['?']; c.drawImage(TXT.cvs, g.x, ci * TXT.cell, g.w, TXT.cell, x, y - TXT.pad, g.w, TXT.cell); x += g.w; } return x; }
   s = plain(s); for (let i = 0; i < s.length; i++) { const g = GLYPH[s.charCodeAt(i)]; if (g >= 0) c.drawImage(fontC, g * 4, ci * 6, 3, 5, x, y, 3, 5); x += 4; } return x; }
-function textO(c, s, x, y, ci, oc) { const o = TXT.ready && (c === hctx || c === pctx) ? TXT.k / HR : 1; for (const [a, b] of [[-o, 0], [o, 0], [0, -o], [0, o], [-o, -o], [o, -o], [-o, o], [o, o]]) text(c, s, x + a, y + b, oc); return text(c, s, x, y, ci); }
+function textO(c, s, x, y, ci, oc) { const o = TXT.ready && (c === hctx || c === pctx) ? TXT.k / HR : 1, ga = c.globalAlpha;   // soft ring + a drop shadow, still readable on sand
+  c.globalAlpha = ga * 0.28; for (const [a, b] of [[-o, 0], [o, 0], [0, -o]]) text(c, s, x + a, y + b, oc); c.globalAlpha = ga * 0.55; text(c, s, x, y + o, oc); c.globalAlpha = ga; return text(c, s, x, y, ci); }
 function textSh(c, s, x, y) { const ga = c.globalAlpha; c.globalAlpha = ga * 0.6; text(c, s, x, y + 1, 1); c.globalAlpha = ga; return text(c, s, x, y, 0); }
 const DIG = new Int8Array(10);
 function numW(n) { n = Math.abs(n | 0); let w = 4; while (n >= 10) { n = (n / 10) | 0; w += 4; } return w - 1; }
 function num(c, n, x, y, ci) { n = Math.abs(n | 0); let k = 0; do { DIG[k++] = n % 10; n = (n / 10) | 0; } while (n > 0);
   while (k > 0) { const g = GLYPH[48 + DIG[--k]]; c.drawImage(fontC, g * 4, ci * 6, 3, 5, x, y, 3, 5); x += 4; } return x; }
 function textB(c, s, x, y, ci) { s = plain(s); for (let i = 0; i < s.length; i++) { const g = GLYPH[s.charCodeAt(i)]; if (g >= 0) c.drawImage(fontC, g * 4, ci * 6, 3, 5, x, y, 3, 5); x += 4; } return x; }
-function textOut(c, s, x, y, ci) { textB(c, s, x - 1, y, 1); textB(c, s, x + 1, y, 1); textB(c, s, x, y - 1, 1); textB(c, s, x, y + 1, 1); return textB(c, s, x, y, ci); }
-function numOut(c, n, x, y) { num(c, n, x - 1, y, 1); num(c, n, x + 1, y, 1); num(c, n, x, y - 1, 1); num(c, n, x, y + 1, 1); return num(c, n, x, y, 0); }
+function textOut(c, s, x, y, ci) { const ga = c.globalAlpha; c.globalAlpha = ga * 0.4; textB(c, s, x - 1, y, 1); textB(c, s, x + 1, y, 1); textB(c, s, x, y - 1, 1); textB(c, s, x, y + 1, 1); c.globalAlpha = ga; return textB(c, s, x, y, ci); }
+function numOut(c, n, x, y) { const ga = c.globalAlpha; c.globalAlpha = ga * 0.4; num(c, n, x - 1, y, 1); num(c, n, x + 1, y, 1); num(c, n, x, y - 1, 1); num(c, n, x, y + 1, 1); c.globalAlpha = ga; return num(c, n, x, y, 0); }
 function numSh(c, n, x, y) { const ga = c.globalAlpha; c.globalAlpha = ga * 0.6; num(c, n, x, y + 1, 1); c.globalAlpha = ga; return num(c, n, x, y, 0); }
 
 const CLOUDS = [];
@@ -1248,12 +1251,11 @@ function genExtras(sx, sy) {
     for (let k = 0, n = 0; k < 400 && n < 6; k++) { const a = rng() * 6.283, d = rng() * q[2], x = q[0] + Math.cos(a) * d, y = q[1] + Math.sin(a) * d, t = terrAt(x, y); if ((t === T_SAND || t === T_GRASS) && free(x, y, 14)) { put('palm', x, y); n++; } }
     for (let k = 0, n = 0; k < 400 && n < 7; k++) { const a = rng() * 6.283, d = rng() * q[2] * 1.1, x = q[0] + Math.cos(a) * d, y = q[1] + Math.sin(a) * d; if (terrAt(x, y) === T_SAND) { put('shellE', x, y); n++; } }
   }
-  // the heights: outcrops to mine on the meadow plateau, iron veins up on the summit
+  // the heights: outcrops to mine on the meadow plateau (no ore on the first island: iron waits for the snow)
   const spot = (L, r) => { for (let k = 0; k < 900; k++) { const x = (16 + rng() * (WPX - 32)) | 0, y = (16 + rng() * (WPX - 32)) | 0, t = terrAt(x, y);
     if (lvAt(x, y) !== L || isWater(t) || t === T_SAND || nearCliff(x, y, 14)) continue;
     if (E.some(e => (e.def.solid > 0 || e.def.action) && Math.abs(e.x - x) < r && Math.abs(e.y - y) < r * 0.8)) continue; return [x, y]; } return null; };
   for (let n = 0; n < 26; n++) { const q = spot(1, 14); if (q) put('boulder', q[0], q[1]); }
-  { let a2 = 0; for (let i = 0; i < GW * GW; i++) if (LV[i] === 2) a2++; const want = clamp(Math.round(a2 / 2600), 5, 12); for (let n = 0, got = 0; n < want * 2 && got < want; n++) { const q = spot(2, 14) || (n >= want ? spot(1, 14) : null); if (q) { put('ore', q[0], q[1]); got++; } } }
   GEN_NX = E.length - GEN_N0;
 }
 // Everything appended to E after world gen (planted wheat + builds), in append order: saved as such so E indices stay stable.
@@ -1564,7 +1566,7 @@ const Contact = { on: false, q: [], gap: 0, hits: [], taps: [],
 const Nudge = { seen: {}, keys: [], chk: 0, since: 0,
   ready() {
     const out = [], built = t => PLACED.some(e => e.type === t && !e.gone), cost = id => BUILDS.find(b => b.id === id).costO;
-    if (!built('bench') && !(G.stats.built | 0) && has(cost('bench'))) out.push('bench');
+    if (G.known.bench && !built('bench') && has(cost('bench'))) out.push('bench');
     for (const id of ['rod', 'axe', 'pick', 'hoe']) { const c = CRAFTS.find(q => q.id === id); if (!Tools.has(id) && (!c.key || G.known['c_' + id]) && (!c.bench || built('bench')) && recipeReady(c)) out.push(id); }
     if (!Tools.has('rod') && !G.inv.rope && (G.inv.fiber | 0) >= 3 && (G.inv.wood | 0) >= 2) out.push('rope');   // the rod starts with a rope
     if (G.known.camp && !G.camps.length && has(cost('camp'))) out.push('camp');
@@ -1603,6 +1605,7 @@ const Backseat = { n: {}, used: {}, at: {}, q: null, t: 0, age: 0,
     const l = BACKSEAT[k][LANG] || BACKSEAT[k].fr; Say.line(l[0]); Say.lastAt = G.clock;
   },
 };
+const SAY_ON = false;   // hero lines muted for now (flip to bring them all back)
 const Say = { ls: [], n: 0, t: 0, d: 0, cd: {},   // the hero talks: typed out just over his head, same font and size as the tips
   count: 0, lastAt: -99, last: {},
   event(id, vars) {   // a moment that may get a line (rules in SAY_LINES)
@@ -1637,7 +1640,7 @@ const Say = { ls: [], n: 0, t: 0, d: 0, cd: {},   // the hero talks: typed out j
     if (G.idle < 1) this.idled = 0;
     for (const a of Fauna.list) { if (a.type !== 'rabbit' && a.type !== 'chicken') continue; if (Math.hypot(a.x - P.x, a.y - P.y) < 26) { this.event(a.type === 'rabbit' ? 'rabbit' : 'hen'); break; } }
   },
-  line(str) { this.small = 0; this.ls = sayWrap(str); if (this.ls.length > 2 && TXT.k > 1) { TXT.k--; const l2 = sayWrap(str); TXT.k++; if (l2.length < this.ls.length) { this.ls = l2; this.small = 1; } } this.n = this.ls.join('').length; this.d = 1.4 + this.n / 38 + this.n * 0.04; this.t = this.d; this.typed = 0; },
+  line(str) { if (!SAY_ON) return; this.small = 0; this.ls = sayWrap(str); if (this.ls.length > 2 && TXT.k > 1) { TXT.k--; const l2 = sayWrap(str); TXT.k++; if (l2.length < this.ls.length) { this.ls = l2; this.small = 1; } } this.n = this.ls.join('').length; this.d = 1.4 + this.n / 38 + this.n * 0.04; this.t = this.d; this.typed = 0; },
   update(dt) { this.watch(dt); Contact.update(dt); if (this.t <= 0) return; this.t -= dt;
     const shown = Math.min(this.n, Math.floor((this.d - this.t) * 38)), all = this.ls.join('');   // a deep little voice blip every couple of letters
     while (this.typed < shown) { const ch = all[this.typed++]; if (this.typed % 2 === 0 && /[a-zA-Zà-ÿ0-9]/.test(ch)) Snd.blip(); } },
@@ -1661,11 +1664,11 @@ function hintOnce(id, s, s2) { if (!G.hints[id]) { G.hints[id] = 1; toast(s, s2)
 const Wake = { N: 24, x: new Float32Array(24), y: new Float32Array(24), dx: new Float32Array(24), dy: new Float32Array(24), t: new Float32Array(24).fill(9), h: 0,
   add(x, y, dx, dy) { const k = this.h; this.h = (k + 1) % this.N; this.x[k] = x; this.y[k] = y; this.dx[k] = dx; this.dy[k] = dy; this.t[k] = 0; },
   update(dt) { for (let i = 0; i < this.N; i++) this.t[i] += dt; },
-  draw(c, cx, cy) {   // a light trail behind the swimmer: centre streak first, then two arms opening out
+  draw(c, cx, cy) {   // a short, light streak behind the swimmer
     c.fillStyle = PAL.foam;
-    for (let i = 0; i < this.N; i++) { const a = this.t[i]; if (a > 0.9 || floorAt(this.x[i], this.y[i])) continue; const k = 1 - a / 0.9, px = -this.dy[i], py = this.dx[i], x = this.x[i] - cx, y = this.y[i] - cy;
+    for (let i = 0; i < this.N; i++) { const a = this.t[i]; if (a > 0.9 || floorAt(this.x[i], this.y[i])) continue; const k = 1 - a / 0.9, x = this.x[i] - cx, y = this.y[i] - cy;
       if (a < 0.35) { c.globalAlpha = 0.75 * k; c.fillRect(Math.round(x), Math.round(y), 1, 1); }
-      const sp = 1 + a * 5; c.globalAlpha = 0.45 * k; c.fillRect(Math.round(x + px * sp), Math.round(y + py * sp * 0.6), 1, 1); c.fillRect(Math.round(x - px * sp), Math.round(y - py * sp * 0.6), 1, 1); }
+    }
     c.globalAlpha = 1;
   },
 };
@@ -1768,13 +1771,42 @@ const Camps = {
   teleport(idx) { const e = E[idx]; if (!e || e.gone) return; G.tp = { x: e.x, y: e.y + 10, t: 0, moved: false }; },
 };
 const RPOP = { ids: null, t: 9 };
-const Discover = {   // first time an item enters the bag → every recipe keyed on it is revealed (announced above the head)
+// New recipe: a small card slides out of the hammer button, stays, slides back in
+const RecipeCard = {
+  q: [], cur: null, t: 0, DUR: 2.8,
+  push(ids) {
+    const all = [];
+    for (const id of ids) { const b = BUILDS.find(q => q.id === id), c = CRAFTS.find(q => q.id === id), r = RECIPES.find(q => q.id === id);
+      if (b) all.push({ in: b.cost, out: b.icon }); else if (c) all.push({ in: c.in, out: c.out }); else if (r) all.push({ in: r.in, out: r.out }); }
+    if (all.length) this.q.push({ r: all[0], more: all.length - 1 });
+  },
+  update(dt) {
+    if (BAG.open) return;
+    if (this.cur) { this.t += dt; if (this.t > this.DUR) this.cur = null; }
+    else if (this.q.length) { this.cur = this.q.shift(); this.t = 0; Snd.ui('tap'); }
+  },
+  draw(h, sx, hy) {
+    const k = this.cur; if (!k || BAG.open || CINE.k > 0) return;
+    const sp = SPR[k.r.out], more = k.more ? '+' + k.more : '', mw = more ? textW(more) + 3 : 0, W = CELL + 5 + mw, H = CELL + 4;
+    const left = BAGUI.side < 0, e = easeIO(clamp(Math.min(this.t / 0.3, (this.DUR - this.t) / 0.3), 0, 1));
+    const edge = left ? sx + SLOT + 2 : sx - 2, x = left ? Math.round(edge - W * (1 - e)) : Math.round(edge - W * e), y = hy + ((SLOT - H) >> 1);
+    h.save(); h.beginPath(); h.rect(left ? edge : edge - W - 2, y - 2, W + 2, H + 5); h.clip();
+    h.globalAlpha = 0.25; h.fillStyle = PAL.ink; h.fillRect(x + 1, y + 2, W, H); h.globalAlpha = 1;
+    h.fillStyle = PAL.mat; h.fillRect(x + 1, y, W - 2, H); h.fillRect(x, y + 1, W, H - 2);
+    pocket(h, x + 3, y + 2, sp, 0, PAL.pocketS);
+    if (more) text(h, more, x + CELL + 4, y + 4, 1);
+    h.restore();
+  },
+};
+const Discover = {   // first time an item enters the bag → every recipe keyed on it is revealed
+  learn(id) { if (G.known[id]) return; G.known[id] = true; BAG.newRec.build = 1; BAG.fresh[id] = 'build'; RecipeCard.push([id]); save(); },
   on(k, quiet) {
     const ids = [];
     for (const r of RECIPES) if (r.key === k && !G.known[r.id]) { G.known[r.id] = true; ids.push(r.id); BAG.newRec.cook = 1; if (!quiet) BAG.fresh[r.id] = 'cook'; }
     for (const c of CRAFTS) if (c.key === k && !G.known['c_' + c.id]) { G.known['c_' + c.id] = true; ids.push(c.id); BAG.newRec.craft = 1; if (!quiet) BAG.fresh[c.id] = 'craft'; }
     for (const b of BUILDS) if (b.key === k && b.known && !G.known[b.known]) { G.known[b.known] = true; ids.push(b.id); BAG.newRec.build = 1; if (!quiet) BAG.fresh[b.id] = 'build'; }
     if (quiet) return [];
+    RecipeCard.push(ids);
     return [...new Set(ids.map(id => BAG.fresh[id]))].filter(Boolean);
   },
 };
@@ -2133,7 +2165,7 @@ const Swimming = {
 function actStart(kind, dur) { P.actK = kind; P.actD = dur; P.act = dur; }
 function chopTree(e) {
   const d = e.def, b = XP.bonus('wood');
-  if (e.hp <= 1 && Inv.room('wood') <= 0) { Inv.refuse(); e.shake = 0.22; return; }   // won't fell a tree you can't carry
+  if (e.hp <= 1 && Inv.room('planks') <= 0) { Inv.refuse(); e.shake = 0.22; return; }   // won't fell a tree you can't carry
   const up = Tools.has('axe2'), axe = up || Tools.has('axe');
   if (!axe) { e.shake = 0.12; actStart('reach', 0.3); Contact.handHit(); Say.event('hands'); Backseat.poke('axe'); return; }   // no axe: he refuses to punch a tree
   Snd.sfx('chop'); e.hp -= up ? 3 : 2; if (up) { Tools.wear('axe2'); goldFx(e.x, e.y - 5, 3); } e.shake = 0.22; actStart('swing', 0.32); G.needs.stamina = Math.max(0, G.needs.stamina - 1.5);
@@ -2141,7 +2173,7 @@ function chopTree(e) {
   if (e.hp <= 0) {
     e.st = 1; e.tm = d.regrow[0]; e.fall = 0.55; e.fdir = P.x < e.x ? 1 : -1;
     const n = d.drop.wood[0] + ((Math.random() * (d.drop.wood[1] - d.drop.wood[0] + 1)) | 0) + b.extra + (up ? 1 + (Math.random() < 0.5 ? 1 : 0) : 0);
-    Inv.add('wood', n, e.x, e.y - 4); XP.gain('wood', d.xp); Say.event('chop'); G.stats.trees++; burst(e.x, e.y - 1, 4, PC_WOOD);
+    Inv.add('planks', n, e.x, e.y - 4); if (Inv.room('wood') > 0) Inv.add('wood', 1, e.x + 4, e.y - 2); XP.gain('wood', d.xp); Say.event('chop'); G.stats.trees++; burst(e.x, e.y - 1, 4, PC_WOOD);
     if (e.nest) { e.nest = 0; if (Inv.room('egg') > 0) Inv.add('egg', 1 + (Math.random() < 0.35 ? 1 : 0), e.x + e.fdir * 6, e.y - 3); burst(e.x + e.fdir * 7, e.y - 2, 5, PC_WOOD); }
   }
 }
@@ -2226,9 +2258,13 @@ function cookIndex(e) {
   return -1;
 }
 function startCook(e) { const i = cookIndex(e); if (i < 0) return; Inv.take(COOK[i].from, COOK[i].n); if (COOK[i].also) Inv.take(COOK[i].also[0], COOK[i].also[1]); e.cook = i; e.ct = 0; actStart('reach', 0.3); }
+function tapFire(e) {   // first tap teaches the campfire recipe, and lights it in the same go if you carry wood
+  if (!G.known.camp) { actStart('reach', 0.3); Discover.learn('camp'); }
+  if (canFuel(e)) fuelFire(e);
+}
 function fuelFire(e) {
   Inv.take('wood', 1); const was = e.fuel > 0; e.fuel = Math.min(e.def.fuelMax, e.fuel + e.def.fuelPer); actStart('reach', 0.3);
-  burst(e.x, e.y - 2, 6, PC_EMBER); if (!was) { G.stats.firesLit++; Camps.discover(e); if (G.stats.firesLit === 1) Contact.fire(); } Say.event('fire');
+  burst(e.x, e.y - 2, 6, PC_EMBER); if (!was) { G.stats.firesLit++; Camps.discover(e); Discover.learn('bench'); if (G.stats.firesLit === 1) Contact.fire(); } Say.event('fire');
 }
 function buildBed(e) { for (const k in BED_COST) Inv.take(k, BED_COST[k]); e.st = 1; G.stats.beds++; actStart('reach', 0.4); burst(e.x, e.y - 1, 10, PC_WHEAT); XP.gain('craft', 6); }
 
@@ -2253,9 +2289,11 @@ function updateFocus() {
   if (best !== G.focus) G.focusAt = G.clock;   // dwell timer: the bubble only shows after lingering
   G.focus = best;
 }
-function needsTool(e) {
+function needsTool(e) {   // the bubble then shows the missing tool instead of the loot
+  const noAxe = !Tools.has('axe') && !Tools.has('axe2');
+  if (e.def.action === 'chop') return (e.st === 0 || e.st === 1) && noAxe;   // standing tree or its stump
   if (e.st !== 0) return false;
-  if (e.def.action === 'chop') return !Tools.has('axe') && !Tools.has('axe2');
+  if (e.def.action === 'gather') return !!e.def.axe && noAxe;   // old stumps are rooted too
   return e.def.action === 'mine' && !Tools.has('pick2') && !(e.type !== 'ore' && Tools.has('pick'));
 }
 function iconOf(e) { const ic = ACTIONS[e.def.action].icon; return SPR[typeof ic === 'function' ? ic(e) : ic]; }
@@ -2449,19 +2487,19 @@ const TIPS = [
 ];
 const Tips = { update() { if (TOAST.on || TQ.length || CINE.k > 0) return; for (const t of TIPS) if (!G.hints[t.id] && t.when()) { G.hints[t.id] = 1; toast(L('tip.' + t.id), t.two ? L('tip.' + t.id + '2') : '', t.track ? t.track() : null); return; } } };
 const I18N = {
-  en: { 'i.wood': 'Wood', 'i.stone': 'Stone', 'i.wheat': 'Wheat', 'i.fish': 'Raw fish', 'i.cookedfish': 'Grilled fish', 'i.bread': 'Flatbread', 'i.berry': 'Berries', 'i.tart': 'Berry tart',
+  en: { 'i.wood': 'Wood', 'i.stone': 'Stone', 'i.planks': 'Planks', 'i.wheat': 'Wheat', 'i.fish': 'Raw fish', 'i.cookedfish': 'Grilled fish', 'i.bread': 'Flatbread', 'i.berry': 'Berries', 'i.tart': 'Berry tart',
     'i.seed': 'Seeds', 'i.egg': 'Egg', 'i.friedegg': 'Fried egg', 'i.cake': 'Berry cake', 'i.sapling': 'Sapling', 'i.cseed': 'Carrot seeds', 'i.carrot': 'Carrot', 'i.axe': 'Axe', 'i.hoe': 'Hoe',
     'i.rod': 'Fishing rod', 'i.frod': 'Fine rod', 'i.bucket': 'Bucket', 'i.fiber': 'Fiber', 'i.shell': 'Shell', 'i.rope': 'Rope', 'i.raft': 'Raft', 'i.coconut': 'Coconut', 'i.pick': 'Pickaxe', 'i.pick2': 'Sturdy pickaxe', 'i.axe2': 'Flint axe', 'i.hoe2': 'Flint hoe', 'i.flint': 'Flint', 'i.ore': 'Iron ore', 'i.stairs': 'Stairs', 'b.stairs': 'Stairs',
     'b.bench': 'Workbench', 'b.floor': 'Floor', 'b.fence': 'Fence', 'b.bed': 'Straw bed', 'b.chest': 'Chest', 'b.wall': 'Wall', 'b.door': 'Door', 'b.roof': 'Roof', 'b.camp': 'Campfire', 'b.remove': 'Remove',
-    'p.bag': 'Bag', 'p.build': 'Build', 'p.cook': 'Cook', 'p.craft': 'Tools', 'p.chest': 'Chest', 'p.map': 'Map', 'b.window': 'Window',
+    'newrec': 'New recipe', 'p.bag': 'Bag', 'p.build': 'Build', 'p.cook': 'Cook', 'p.craft': 'Tools', 'p.chest': 'Chest', 'p.map': 'Map', 'b.window': 'Window',
     'm0': 'Resume', 'm1': 'Save', 'm2': 'Multiplayer - soon', 'm3': 'Title', volume: 'Volume', pause: 'Pause', m_resume: 'Resume', m_save: 'Save', m_opt: 'Options', m_quit: 'Quit', o_sound: 'Sound', o_lang: 'Language', o_fx: 'Visual effect', back: 'Back', fx: 'Effect', fx0: 'Sharp', fx1: 'Light', fx2: 'Miniature', saved: 'Saved', needBench: 'Needs a workbench', lang: 'English', day: 'Day',
     new1: 'New recipe', newN: 'New recipes',
     'tip.move': 'Drag to move', 'tip.act': 'Tap to act', 'tip.fish': 'Bubbles? Tap to fish', 'tip.collect': 'Gather ingredients to survive', 'tip.build': 'Build to last until tomorrow', 'tip.build2': 'Wheat and wood make a bed', 'tip.dive': 'Hold to dive', 'tip.place': 'Tap to place', 'tip.make': 'Tap again to make', },
-  fr: { 'i.wood': 'Bois', 'i.stone': 'Pierre', 'i.wheat': 'Blé', 'i.fish': 'Poisson cru', 'i.cookedfish': 'Poisson grillé', 'i.bread': 'Galette', 'i.berry': 'Baies', 'i.tart': 'Tarte aux baies',
+  fr: { 'i.wood': 'Bois', 'i.stone': 'Pierre', 'i.planks': 'Planches', 'i.wheat': 'Blé', 'i.fish': 'Poisson cru', 'i.cookedfish': 'Poisson grillé', 'i.bread': 'Galette', 'i.berry': 'Baies', 'i.tart': 'Tarte aux baies',
     'i.seed': 'Graines', 'i.egg': 'Œuf', 'i.friedegg': 'Œuf au plat', 'i.cake': 'Gâteau aux baies', 'i.sapling': 'Pousse', 'i.cseed': 'Graines de carotte', 'i.carrot': 'Carotte', 'i.axe': 'Hache', 'i.hoe': 'Houe',
     'i.rod': 'Canne à pêche', 'i.frod': 'Canne fine', 'i.bucket': 'Seau', 'i.fiber': 'Fibres', 'i.shell': 'Coquillage', 'i.rope': 'Corde', 'i.raft': 'Radeau', 'i.coconut': 'Noix de coco', 'i.pick': 'Pioche', 'i.pick2': 'Pioche renforcée', 'i.axe2': 'Hache en silex', 'i.hoe2': 'Houe en silex', 'i.flint': 'Silex', 'i.ore': 'Minerai de fer', 'i.stairs': 'Escalier', 'b.stairs': 'Escalier',
     'b.bench': 'Établi', 'b.floor': 'Plancher', 'b.fence': 'Clôture', 'b.bed': 'Lit de paille', 'b.chest': 'Coffre', 'b.wall': 'Mur', 'b.door': 'Porte', 'b.roof': 'Toit', 'b.camp': 'Feu de camp', 'b.remove': 'Retirer',
-    'p.bag': 'Sac', 'p.build': 'Bâtir', 'p.cook': 'Cuisine', 'p.craft': 'Outils', 'p.chest': 'Coffre', 'p.map': 'Carte', 'b.window': 'Fenêtre',
+    'newrec': 'Nouvelle recette', 'p.bag': 'Sac', 'p.build': 'Bâtir', 'p.cook': 'Cuisine', 'p.craft': 'Outils', 'p.chest': 'Coffre', 'p.map': 'Carte', 'b.window': 'Fenêtre',
     'm0': 'Reprendre', 'm1': 'Sauver', 'm2': 'Multijoueur - bientôt', 'm3': 'Titre', volume: 'Volume', pause: 'Pause', m_resume: 'Reprendre', m_save: 'Sauvegarder', m_opt: 'Options', m_quit: 'Quitter', o_sound: 'Son', o_lang: 'Langue', o_fx: 'Effet visuel', back: 'Retour', fx: 'Effet', fx0: 'Net', fx1: 'Léger', fx2: 'Maquette', saved: 'Sauvé', needBench: 'Il faut un établi', lang: 'Français', day: 'Jour',
     new1: 'Nouvelle recette', newN: 'Nouvelles recettes',
     'tip.move': 'Glisse pour bouger', 'tip.act': 'Touche pour agir', 'tip.fish': 'Des bulles ? Touche pour pêcher', 'tip.collect': 'Collecte des ingrédients pour survivre', 'tip.build': 'Construis pour tenir jusqu’à demain', 'tip.build2': 'Du blé et du bois font un lit', 'tip.dive': 'Maintiens pour plonger', 'tip.place': 'Touche pour poser', 'tip.make': 'Touche encore pour fabriquer', },
@@ -2568,7 +2606,7 @@ function update(dt) {
   Build.update(dt);
   if (Tools.has('bucket') && (P.wade || P.swim) && (G.water | 0) < ITEMS.bucket.water) { G.water = ITEMS.bucket.water; Snd.ui('bloop'); headPop(G.water, 'i_bucket'); }
   if (!G.known.benchKit && ((G.clock * 4) | 0) !== ((G.clock - dt) * 4 | 0) && Build.benchNear(P.x, P.y)) {   // first time by a workbench: its builds are announced
-    G.known.benchKit = true; const ids = BUILDS.filter(b => b.bench).map(b => b.id); BAG.newRec.build = 1; BAG.newRec.craft = 1; for (const id of ids) BAG.fresh[id] = 'build'; for (const c of CRAFTS) if (c.bench) BAG.fresh[c.id] = 'craft'; }
+    G.known.benchKit = true; const ids = BUILDS.filter(b => b.bench).map(b => b.id); BAG.newRec.build = 1; BAG.newRec.craft = 1; RecipeCard.push(ids); for (const id of ids) BAG.fresh[id] = 'build'; for (const c of CRAFTS) if (c.bench) BAG.fresh[c.id] = 'craft'; }
   if (!G.paused) G.nearFire = false; G.fireD = 999; emberT -= dt; const doEmber = emberT <= 0; if (doEmber) emberT = 0.14;
   if (!G.paused) for (let i = 0; i < E.length; i++) {
     const e = E[i]; if (e.def.sw === 0 && !e.def.action && e.type !== 'boulder') continue;
@@ -2625,7 +2663,7 @@ function updateFX(dt) {
   for (let k = 0; k < PN; k++) { if (pL[k] <= 0) continue; pL[k] -= dt; pVY[k] += pG[k] * dt; pX[k] += pVX[k] * dt; pY[k] += pVY[k] * dt; }
   for (const f of FT) if (f.on) { f.t += dt; if (f.t > 1.2) f.on = false; }
   if (RPOP.ids) RPOP.t += dt;
-  Cards.update(dt); Roofs.update(dt); Nudge.update(dt); Backseat.update(dt); Tips.update(); if (P.moving) G.stats.moved = 1; if (!G.paused) { Fauna.update(dt); Weather.update(dt, dt * G.timeScale); }
+  Cards.update(dt); RecipeCard.update(dt); Roofs.update(dt); Nudge.update(dt); Backseat.update(dt); Tips.update(); if (P.moving) G.stats.moved = 1; if (!G.paused) { Fauna.update(dt); Weather.update(dt, dt * G.timeScale); }
   for (const f of FLY) if (f.on) { f.t += dt * 2.6; if (f.t >= 1) { f.on = false; BAG.bump = 0.35; headPop(f.n, f.name); } }
   if (TOAST.on) { TOAST.t += dt; if (TOAST.hold && !TOAST.fin) { TOAST.age += dt; if (TOAST.hold() || TOAST.age > 30) TOAST.fin = true; else TOAST.t = Math.min(TOAST.t, 1); } if (TOAST.t > 2.6) TOAST.on = false; }
   else if (TQ.length) { const q = TQ.shift(); TOAST.s = q[0]; TOAST.s2 = q[1]; TOAST.hold = q[2]; TOAST.age = 0; TOAST.fin = false; TOAST.t = 0; TOAST.on = true; }
@@ -2739,8 +2777,6 @@ function drawPlayerAt(c, x, y) {   // cartoon poses: big arm swings, hops, wind-
     c.globalAlpha = ga * (1 - 0.72 * dv);   // under water: the body fades into the water colour and sinks a little
     c.drawImage(atlas, sp.x, sp.y, sp.w, PST.swim - sink, x0, y - PST.swim - 1 + bob + 2 + sink, sp.w, PST.swim - sink);
     c.globalAlpha = ga;
-    if (dv < 0.5) { c.fillStyle = PAL.foam; c.fillRect(x0 + 1, y - 1, 1, 1); c.fillRect(x0 + 7, y - 1, 1, 1);
-      if (((P.gait * 0.6) | 0) & 1) c.fillRect(x0, y - 2, 1, 1); else c.fillRect(x0 + 8, y - 2, 1, 1); }
     P.rodDX = 0; P.rodDY = -6; return;
   }
   if (P.wade) {
@@ -3161,13 +3197,16 @@ function drawGroundBag(c, cx, cy) {
         if (nw) { c.fillStyle = PAL.yellow; c.globalAlpha = el(2 + r) * (0.18 + 0.14 * Math.sin(G.clock * 5)); c.fillRect(x0, yy - 1, MW, CELL); c.globalAlpha = el(2 + r); }   // new: slides in and glows
         if (BAG.recSel === q0.id) { c.fillStyle = PAL.pocketS; c.globalAlpha = el(2 + r) * 0.8; c.fillRect(x0, yy - 1, MW, CELL); c.globalAlpha = el(2 + r); }   // selected: tap again to make it
         if (stt) c.globalAlpha = el(2 + r) * (stt === 1 ? 0.45 : 0.35);   // not doable now → faded, at the end
+        const nudge = rx => { if (!nw || BAG.pt > 1.8 || stt === 2) return; const s = SPR[p === 'build' ? q0.icon : q0.out]; pocket(c, rx, yy, null, 0, PAL.pocketS); drawPulse(c, s, rx + ((CELL - 1 - s.w) >> 1), yy + ((CELL - 2 - s.h) >> 1), Nudge.wave()); };
         if (p === 'build') {
           const b = L[i], known = !b.known || !!G.known[b.known], ok = !b.bench || bn, ins = b.bench ? b.cost.concat([['#bench', 0]]) : b.cost;
           const rx = drawRecipeRow(c, { in: ins, out: b.icon }, xr, yy, known, W);   // workbench = station, like the fire
           if (known && !ok) { c.globalAlpha = el(2 + r) * 0.6; c.fillStyle = PAL.pocket; c.fillRect(rx, yy, CELL - 1, CELL - 2); c.fillRect(xr + CELL * (ins.length - 1), yy, CELL - 1, CELL - 2); c.globalAlpha = el(2 + r); }
           else if (known && !b.remove && has(b.costO)) { c.fillStyle = PAL.yellow; c.fillRect(rx, yy + CELL - 2, CELL - 1, 1); }
+          if (known) nudge(rx);
         } else {
           const rc = L[i], rx = drawRecipeRow(c, rc, xr, yy, p === 'craft' ? stt < 2 : !!G.known[rc.id], W);
+          nudge(rx);
           if (p === 'craft') { if (stt === 0) { c.fillStyle = PAL.yellow; c.fillRect(rx, yy + CELL - 2, CELL - 1, 1); } }
           else if (rc.craft && G.known[rc.id]) { const need = {}; for (const it of rc.in) need[it[0]] = it[1]; if (has(need)) { c.fillStyle = PAL.yellow; c.fillRect(rx, yy + CELL - 2, CELL - 1, 1); } }
         }
@@ -3340,6 +3379,7 @@ function drawHUD0() {
     slot(sx, by, bagOn, SPR.h_bag, 0, 0, bagOn ? 0 : bagPk);
     slot(sx, hy, hamOn, SPR.h_ham, 0, hamOn ? -1 : 0, hamOn || BAG.open ? 0 : Nudge.hammer());
     if (hoe) slot(sx, oy, hoeOn, SPR.h_hoe, 0, hoeOn ? -1 : 0);
+    const cardAt = () => RecipeCard.draw(h, sx, hy);
     if (G.mapPin) { const s = SPR.m_map; slot(sx, my, MapUI.open, null, 0, 0); h.drawImage(atlas, s.x, s.y, s.w, s.h, sx + ((SLOT - s.w * 2) >> 1), my + ((SLOT - s.h * 2) >> 1), s.w * 2, s.h * 2); }
     if (snack) {   // eat: the item at 2x inside the slot, nudging gently
       const s = SPR[ITEMS[snack].icon], bob = Math.round(Math.sin(G.clock * 4)) * (G.needs.hunger < NEED.hungry ? 1 : 0); slot(sx, fy, false, null, 0, 0);
@@ -3355,6 +3395,7 @@ function drawHUD0() {
       BAGUI.cur = [bx, byy, bw, bh];
       if (Build.b.rot || Build.b.spin) { const ry = byy - 12; h.globalAlpha = 0.85; h.fillStyle = PAL.pocket; h.fillRect(bx + 1, ry, bw - 2, 10); h.fillRect(bx, ry + 1, bw, 8); h.fillStyle = PAL.mat2; h.fillRect(bx + 1, ry + 10, bw - 2, 1); h.globalAlpha = 1;
         const s2 = SPR.m_turn; drawSprTL(h, s2, bx + ((bw - s2.w) >> 1), ry + 2); BAGUI.rot = [bx, ry, bw, 10]; } }   // ⇄ : turn it
+    cardAt();
   }
   if (TOAST.on) {
     h.globalAlpha = clamp(TOAST.t < 0.25 ? TOAST.t / 0.25 : TOAST.t > 2.1 ? (2.6 - TOAST.t) / 0.5 : 1, 0, 1);
