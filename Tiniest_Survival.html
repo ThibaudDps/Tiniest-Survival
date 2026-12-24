@@ -1993,7 +1993,7 @@ const Bag = {
     else { if (BAG.open) BAG.open = false; Bag.openUp(0); if (!BAG.open) return; }
     if (page === 'chest') { BAG.chest = BAG.chest || Bag.nearChest(); if (!BAG.chest) page = 'bag'; else BAG.chest.inv = BAG.chest.inv || {}; }
     else BAG.chest = null;
-    if (BAG.page !== page) { Bag.seen(BAG.page); BAG.pt = 0; } const fresh = BAG.t <= 0.01; BAG.page = page; if (fresh) BAG.mw = matW(); BAG.sel = ''; BAG.recSel = -1; BAG.label = ''; delete BAG.newRec[page];
+    if (BAG.page !== page) { Bag.seen(BAG.page); BAG.pt = 0; } const fresh = BAG.t <= 0.01; BAG.page = page; BAG.lp[page] = 0; /* craftable recipes sort first → always open on page 1 */ if (fresh) BAG.mw = matW(); BAG.sel = ''; BAG.recSel = -1; BAG.label = ''; delete BAG.newRec[page];
     BAG.my = Math.round(P.y - matH() / 2 - 4);
   },
   menu() { SkyMenu.toggle(); },
