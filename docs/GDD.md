@@ -27,6 +27,7 @@ Le joueur incarne un héros cliché (le gros dur à la Schwarzenegger qui débar
 - L'écran est une fenêtre : plus de monde visible en paysage ou en portrait ✅.
 - **Interactions par proximité** : l'action n'apparaît que s'il y a quelque chose à faire, avec un indicateur sur l'objet ciblé ✅.
 - **Tuto diégétique** : messages courts en haut de l'écran, une seule fois (« Drag to move », « Tap to fish »…) ✅.
+- **Un seul qui parle à la fois** ✅ : le texte en haut = le geste ; le héros = l'envie ou la piste, jamais le geste. Quand il parle, le texte s'efface et reprend après.
 - **Nudges** ✅ : objet verrouillé = bulle de l'outil (sans ingrédients). Aucun badge : une icône pulse quand il y a quelque chose à faire (sac : objet reçu ou plein ; marteau : un craft devient possible). Si le joueur insiste, le héros glisse un indice (backseat). Pas de bannière d'objectifs.
 - **Mode cinématique** : après 12 s sans rien faire, l'ATH s'efface et la caméra tourne lentement autour du héros. Tout toucher ramène l'ATH ✅.
 
@@ -117,6 +118,8 @@ Ensuite, une ligne de cadrage : « C'est quand même ma vie qui est en jeu. »
 **3. Le duo.** Les punchlines s'activent. Il réagit aux gestes du joueur comme s'il l'entendait, sans jamais afficher de choix de dialogue : on n'a pas l'impression de *pouvoir* dialoguer, on a l'impression *qu'il y a quelqu'un*. Un déclencheur ne rejoue jamais deux fois la même phrase.
 
 ### 6.3 Répliques ✅
+
+**Retour en 3 temps (24 déc. 2026) :** 1) dès le début, seulement les refus et leurs indices ; 2) une réplique par étape de l'île 1, une seule fois (`STEP_LINES`) ; 3) l'ambiance à partir du matin du jour 2 (`SAY_RULES.chatDay`). Le premier contact scénarisé (6.2) reste en pause (`CONTACT_ON`).
 
 Voir `REPLIQUES.md` pour le ton et les règles. Les textes vivent dans le carnet `SAY_LINES` du jeu.
 

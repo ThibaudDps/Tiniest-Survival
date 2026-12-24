@@ -49,7 +49,7 @@ const CFG = {
   SAT: 1.15, CONTRAST: 1.06,
   MAT_W: 96, MAT_H: 46,
   SAVE_KEY: 'tiniest-survival-v8', SAVE_EVERY: 8,
-  BUILD: '2026-12-12-09', RESET_ON_UPDATE: true,   // dev phase: a new BUILD wipes the save (set false at release: migrations take over)
+  BUILD: '2026-12-24-01', RESET_ON_UPDATE: true,   // dev phase: a new BUILD wipes the save (set false at release: migrations take over)
 };
 const WPX = CFG.TILE * CFG.WORLD_TILES;  // 768
 const GW = WPX / CFG.CELL;               // 384
@@ -115,7 +115,23 @@ const CONTACT = {
 const CONTACT_ON = false;   // false = pas de silence de départ : il parle dès le début (répliques SAY_LINES). true = premier contact scénarisé
 const CONTACT_RULES = { handsHits: 8, handsWindow: 20, heroTaps: 3, heroWindow: 5, fireFast: 180, cineWait: 150, net: 360 };   // seuils (coups, secondes)
 
-const SAY_RULES = { gap: 20, refusGap: 6, refusSame: 25 };   // secondes : entre deux répliques, avant un refus, avant qu'un même refus reparle
+const SAY_RULES = { chatDay: 2, gap: 20, refusGap: 6, refusSame: 25 };   // secondes : entre deux répliques, avant un refus, avant qu'un même refus reparle
+/* ---------------------------------------------------------------------
+   RÉPLIQUES D'ÉTAPE — le tuto diégétique (île 1)
+   Une seule fois par partie, au moment où le joueur vient de faire la chose.
+   Plusieurs phrases = une seule est tirée au sort. Le héros donne l'envie ou
+   la piste, jamais le geste (le geste, c'est le texte en haut de l'écran).
+   Les refus et les indices parlent dès le début ; tout le reste de SAY_LINES
+   (ambiance) attend le matin du jour SAY_RULES.chatDay.
+   --------------------------------------------------------------------- */
+const STEP_LINES = {
+  noWood: { fr: ['Un feu sans bois, c’est comme|une pizza sans ananas.'], en: ['A fire without wood is like|a pizza without pineapple.'] },            // feu touché sans bois
+  fire:   { fr: ['Ne pas. Tout. Brûler.', 'Du feu.|L’humanité avance.'], en: ['Must. Not. Burn. Everything.', 'Fire.|Humanity levels up.'] },                  // premier feu allumé
+  bench:  { fr: ['Une table sans chaises.|On fera des outils, du coup.', 'Et paf, sans regarder la notice.'], en: ['A table with no chairs.|Tools it is, then.', 'Boom. Didn’t even read|the manual.'] },   // premier établi
+  axe:    { fr: ['Rien de personnel, l’arbre.'], en: ['Nothing personal, tree.'] },                                                                            // premier coup de hache
+  dusk:   { fr: ['Il va faire tout noir !'], en: ['It’s about to get very dark!'] },                                                                           // la nuit tombe, pas de lit
+  noBed:  { fr: ['T’aurais pas vu un magasin|de literie dans le coin ?'], en: ['Seen any mattress stores|around here?'] },                                    // nuit noire, toujours pas de lit
+};
 const SAY_LINES = {
   // ---- refus (sans outil) ----
   hands:  { mode: 'refus', fr: ['On est pas dans Minecraft.|Il me faut une hache.', 'Je suis pas un castor.|Avec mes dents, ça va être long.', 'Mamie coupait ça à mains nues.|Mamie mentait. Une hache.'],
@@ -133,7 +149,7 @@ const SAY_LINES = {
                             en: ['Still no diamonds.|Makes sense, there are none here.', 'Ore! I feel my life is about|to change. A little.'] },
   fish:   { mode: 'action', fr: ['J’ai attrapé un poisson !|Il sent… le poisson.', 'Encore une botte ? Ah non,|c’est un poisson. Pardon.'],
                             en: ['I caught a fish!|It smells… like fish.', 'Another boot? Oh no,|it’s a fish. Sorry.'] },
-  fire:   { mode: 'action', fr: ['FEU ALLUMÉ.', 'Ne pas. Tout. Brûler.'], en: ['BONFIRE LIT.', 'Must. Not. Burn. Everything.'] },
+  fire:   { mode: 'action', fr: ['FEU ALLUMÉ.'], en: ['BONFIRE LIT.'] },
   craft:  { mode: 'action', fr: ['C’est dangereux d’y aller seul.|Alors j’ai fabriqué ça.', 'Admirez. Un bâton, en mieux.'],
                             en: ['It’s dangerous to go alone.|So I made this.', 'Behold. A stick, but better.'] },
   build:  { mode: 'action', fr: ['Règle n°1 : la cabane en bouse.', 'Quatre murs, un toit.|Je suis moi-même un peu architecte.'],
@@ -1409,7 +1425,7 @@ const Build = {
     if (this.carry) { const e = this.carry; e.x = this.x; e.y = this.y; e.v = this.v; e.gone = 0; if (e.type === 'stairs') carveStair(e, true); this.carry = null; rebuildCover(); indexEntities(); actStart('reach', 0.35); burst(e.x, e.y - 2, 6, PC_WOOD); Snd.ui('open'); save(); this.stop(); return; }
     for (const k in b.costO) Inv.take(k, b.costO[k]);
     if ((b.ent === 'door' || b.ent === 'window') && this.swap && !this.swap.gone && this.swap.x === this.x && this.swap.y === this.y) { this.swap.gone = 1; Inv.add('wood', 2, this.x, this.y - 4); }   // the wall it replaces
-    if (b.ent !== 'soil') Say.event('build');
+    if (b.ent === 'bench' && !G.known.s_bench) Say.step('bench'); else if (b.ent !== 'soil') Say.event('build');
     const e = addEnt(b.ent, this.x, this.y, this.v); if (b.ent === 'stairs') carveStair(e, true); if (b.ent === 'soil') { e.planted = 1; if (Tools.has('hoe2')) { e.rich = 1; Tools.wear('hoe2'); goldFx(e.x, e.y - 3, 5); } } else e.built = 1; if (b.ent === 'chest') e.inv = {}; if (b.ent === 'bed') e.st = 1; PLACED.push(e);
     rebuildCover(); indexEntities(); actStart('reach', 0.35); burst(e.x, e.y - 2, 6, b.ent === 'floor' ? PC_WOOD : PC_STONE); burst(e.x, e.y - 1, 4, PC_WOOD);
     if (b.ent !== 'soil') { XP.gain('craft', 3); G.stats.built = (G.stats.built | 0) + 1; } Snd.sfx(b.ent === 'soil' ? 'plant' : 'place');
@@ -1605,12 +1621,13 @@ const Backseat = { n: {}, used: {}, at: {}, q: null, t: 0, age: 0,
     const l = BACKSEAT[k][LANG] || BACKSEAT[k].fr; Say.line(l[0]); Say.lastAt = G.clock;
   },
 };
-const SAY_ON = false;   // hero lines muted for now (flip to bring them all back)
+const SAY_ON = true;   // false = the hero never speaks
 const Say = { ls: [], n: 0, t: 0, d: 0, cd: {},   // the hero talks: typed out just over his head, same font and size as the tips
   count: 0, lastAt: -99, last: {},
   event(id, vars) {   // a moment that may get a line (rules in SAY_LINES)
     const S = SAY_LINES[id]; if (!S || !Contact.met() || Contact.on || this.t > 0 || G.paused || P.sleeping && id !== 'sleep') return;   // silent until the first contact
     const mode = S.mode || 'situation', now = G.clock;
+    if (mode !== 'refus' && G.day < SAY_RULES.chatDay) return;   // first day: only refusals, clues and step lines
     if (mode === 'refus') { if (now - this.lastAt < SAY_RULES.refusGap || now < (this.cd[id] || 0)) return; }
     else { if (id !== 'faint' && now - this.lastAt < SAY_RULES.gap || now < (this.cd[id] || 0)) return;
       if (mode === 'action') { this.count++; if (this.count < 3) return; this.count = 0; } }
@@ -1624,9 +1641,21 @@ const Say = { ls: [], n: 0, t: 0, d: 0, cd: {},   // the hero talks: typed out j
     let str = pick[0] === '!' ? pick.slice(1) : pick; if (vars) for (const k in vars) str = str.split('{' + k + '}').join(vars[k]);
     this.line(str); this.lastAt = now; this.cd[id] = now + (mode === 'refus' ? (S.cd || SAY_RULES.refusSame) : (S.cd ?? 90));
   },
+  steps: [],
+  step(id) { if (G.known['s_' + id]) return; G.known['s_' + id] = 1; this.steps.push({ id, age: 0 }); },   // island 1 milestone: once per game, waits for its turn
+  stepUpdate(dt) {
+    const q = this.steps[0]; if (!q) return; if ((q.age += dt) > 30) { this.steps.shift(); return; }
+    if (this.t > 0 || BAG.open || MapUI.open || Title.open || P.sleeping || G.faint || Contact.on || q.age < 0.5) return;
+    this.steps.shift(); const l = STEP_LINES[q.id][LANG] || STEP_LINES[q.id].fr; this.line(l[(Math.random() * l.length) | 0]); this.lastAt = G.clock;
+  },
+  nightfall() {   // first evening without a bed
+    if (G.day >= SAY_RULES.chatDay || G.time < 0.6 && G.time > 0.25 || P.sleeping || PLACED.some(e => e.type === 'bed' && !e.gone)) return;
+    const n = Time.night(); if (n > 0.95) { if (G.known.s_dusk) this.step('noBed'); } else if (n > 0.3 && G.time > 0.6) this.step('dusk');
+  },
   watch(dt) {   // situations the world brings, checked a few times a second
     this.wt = (this.wt || 0) - dt; if (this.wt > 0) return; this.wt = 0.5;
     if (G.faint || BAG.open) return; const n = G.needs, nt = Time.night();
+    this.nightfall();
     if (this.pNight < 0.5 && nt >= 0.5) this.event('night'); this.pNight = nt;
     if (!this.pRain && Weather.target > 0) this.event('rain'); this.pRain = Weather.target > 0;
     if ((this.pWarm ?? 100) >= NEED.cold && n.warmth < NEED.cold) this.event('cold'); this.pWarm = n.warmth;
@@ -1641,7 +1670,7 @@ const Say = { ls: [], n: 0, t: 0, d: 0, cd: {},   // the hero talks: typed out j
     for (const a of Fauna.list) { if (a.type !== 'rabbit' && a.type !== 'chicken') continue; if (Math.hypot(a.x - P.x, a.y - P.y) < 26) { this.event(a.type === 'rabbit' ? 'rabbit' : 'hen'); break; } }
   },
   line(str) { if (!SAY_ON) return; this.small = 0; this.ls = sayWrap(str); if (this.ls.length > 2 && TXT.k > 1) { TXT.k--; const l2 = sayWrap(str); TXT.k++; if (l2.length < this.ls.length) { this.ls = l2; this.small = 1; } } this.n = this.ls.join('').length; this.d = 1.4 + this.n / 38 + this.n * 0.04; this.t = this.d; this.typed = 0; },
-  update(dt) { this.watch(dt); Contact.update(dt); if (this.t <= 0) return; this.t -= dt;
+  update(dt) { this.watch(dt); Contact.update(dt); this.stepUpdate(dt); if (this.t <= 0) return; this.t -= dt;
     const shown = Math.min(this.n, Math.floor((this.d - this.t) * 38)), all = this.ls.join('');   // a deep little voice blip every couple of letters
     while (this.typed < shown) { const ch = all[this.typed++]; if (this.typed % 2 === 0 && /[a-zA-Zà-ÿ0-9]/.test(ch)) Snd.blip(); } },
   draw(h) { if (this.t <= 0 || !this.ls.length) return; if (this.small) TXT.k--; try { this.draw0(h); } finally { if (this.small) TXT.k++; } },
@@ -1690,9 +1719,9 @@ const HINTS = [   // shown in a thought bubble when they apply (once each, or ag
 ];
 const Hint = { cur: null, t: 0, chk: 3, last: {},
   update(dt) { if (this.cur) { this.t += dt; if (this.t > 2.8) this.cur = null; return; }
-    this.chk -= dt; if (this.chk > 0 || P.sleeping || BAG.open || Cards.cur) return; this.chk = 2;
+    this.chk -= dt; if (this.chk > 0 || Say.t > 0 || P.sleeping || BAG.open || Cards.cur) return; this.chk = 2;
     for (const h of HINTS) if (G.clock - (this.last[h.id] ?? -999) > h.every && h.when()) { this.cur = h; this.t = 0; this.last[h.id] = G.clock; return; } },
-  draw(c, x, y) { const h = this.cur; if (!h) return; const a = clamp(Math.min(this.t / 0.2, (2.8 - this.t) / 0.4), 0, 1), s = SPR[h.icon], bx = x - 16, by = y - PST.h - 16 + Math.round(Math.sin(G.clock * 2));
+  draw(c, x, y) { const h = this.cur; if (!h || Say.t > 0) return; const a = clamp(Math.min(this.t / 0.2, (2.8 - this.t) / 0.4), 0, 1), s = SPR[h.icon], bx = x - 16, by = y - PST.h - 16 + Math.round(Math.sin(G.clock * 2));
     c.globalAlpha = a * 0.85; c.fillStyle = PAL.white; c.fillRect(bx + 1, by, 11, 11); c.fillRect(bx, by + 1, 13, 9); c.fillRect(bx + 10, by + 12, 2, 2); c.fillRect(bx + 13, by + 14, 1, 1);   // thought bubble + trailing dots
     c.globalAlpha = a; drawSprTL(c, s, bx + ((13 - s.w) >> 1), by + ((11 - s.h) >> 1)); c.globalAlpha = 1; } };
 const WSN = 12, wsX = new Float32Array(WSN), wsY = new Float32Array(WSN), wsL = new Float32Array(WSN); let wsHead = 0;
@@ -2168,6 +2197,7 @@ function chopTree(e) {
   if (e.hp <= 1 && Inv.room('planks') <= 0) { Inv.refuse(); e.shake = 0.22; return; }   // won't fell a tree you can't carry
   const up = Tools.has('axe2'), axe = up || Tools.has('axe');
   if (!axe) { e.shake = 0.12; actStart('reach', 0.3); Contact.handHit(); Say.event('hands'); Backseat.poke('axe'); return; }   // no axe: he refuses to punch a tree
+  Say.step('axe');
   Snd.sfx('chop'); e.hp -= up ? 3 : 2; if (up) { Tools.wear('axe2'); goldFx(e.x, e.y - 5, 3); } e.shake = 0.22; actStart('swing', 0.32); G.needs.stamina = Math.max(0, G.needs.stamina - 1.5);
   burst(e.x, e.y - 5, 3, PC_LEAF); XP.gain('wood', 1);
   if (e.hp <= 0) {
@@ -2259,12 +2289,12 @@ function cookIndex(e) {
 }
 function startCook(e) { const i = cookIndex(e); if (i < 0) return; Inv.take(COOK[i].from, COOK[i].n); if (COOK[i].also) Inv.take(COOK[i].also[0], COOK[i].also[1]); e.cook = i; e.ct = 0; actStart('reach', 0.3); }
 function tapFire(e) {   // first tap teaches the campfire recipe, and lights it in the same go if you carry wood
-  if (!G.known.camp) { actStart('reach', 0.3); Discover.learn('camp'); }
+  if (!G.known.camp) { actStart('reach', 0.3); Discover.learn('camp'); if (!canFuel(e) && e.fuel <= 0) Say.step('noWood'); }
   if (canFuel(e)) fuelFire(e);
 }
 function fuelFire(e) {
   Inv.take('wood', 1); const was = e.fuel > 0; e.fuel = Math.min(e.def.fuelMax, e.fuel + e.def.fuelPer); actStart('reach', 0.3);
-  burst(e.x, e.y - 2, 6, PC_EMBER); if (!was) { G.stats.firesLit++; Camps.discover(e); Discover.learn('bench'); if (G.stats.firesLit === 1) Contact.fire(); } Say.event('fire');
+  burst(e.x, e.y - 2, 6, PC_EMBER); if (!was) { G.stats.firesLit++; Camps.discover(e); Discover.learn('bench'); if (G.stats.firesLit === 1) { Contact.fire(); Say.step('fire'); } } if (G.stats.firesLit > 1) Say.event('fire');
 }
 function buildBed(e) { for (const k in BED_COST) Inv.take(k, BED_COST[k]); e.st = 1; G.stats.beds++; actStart('reach', 0.4); burst(e.x, e.y - 1, 10, PC_WHEAT); XP.gain('craft', 6); }
 
@@ -2478,14 +2508,12 @@ const Weather = {
 const TIPS = [
   { id: 'move',  text: 'DRAG TO MOVE',      when: () => G.clock > 1.5 && !G.stats.moved, track: () => { const x = P.x, y = P.y; return () => Math.hypot(P.x - x, P.y - y) > 24; } },
   { id: 'act',   text: 'TAP TO ACT',        when: () => G.focus && G.focus.type !== 'water' && G.clock - (G.focusAt || 0) > 0.6, track: () => { let seen = false; return () => { if (P.act > 0) seen = true; return seen && !(P.act > 0); }; } },
-  { id: 'collect', text: 'GATHER', when: () => G.stats.moved && G.clock > 10 && !(G.stats.built | 0) && Object.values(G.inv).every(v => !(v | 0)) && !BAG.open, track: () => () => Object.values(G.inv).some(v => (v | 0) > 0) },
-  { id: 'build', text: 'BUILD', two: 1, when: () => !(G.stats.built | 0) && !G.camps.length && ((G.inv.wood | 0) + (G.inv.stone | 0)) >= 4 && !BAG.open && !Build.on, track: () => { const n = G.stats.built | 0; return () => (G.stats.built | 0) > n; } },
   { id: 'fish',  text: 'TAP TO FISH',       when: () => G.focus && G.focus.type === 'water', track: () => { const n = G.stats.fished | 0; let cast = false; return () => { if (Fishing.st) cast = true; return cast || (G.stats.fished | 0) > n; }; } },
   { id: 'dive',  text: 'HOLD TO DIVE',      when: () => P.swim && !P.raft && P.swimT > 0.8, track: () => { let d = 0; return () => { if (P.diving) d += 1; return d > 20 || !P.swim; }; } },
   { id: 'place', text: 'TAP TO PLACE',      when: () => Build.on && !Build.b.remove, track: () => { const n = G.stats.built | 0; return () => (G.stats.built | 0) > n || !Build.on; } },
   { id: 'make',  text: 'TAP AGAIN TO MAKE', when: () => BAG.open && BAG.recSel !== -1 && BAG.page !== 'cook', track: () => { const sum = () => Object.values(G.inv).reduce((a, b) => a + (b | 0), 0), n = sum(); return () => sum() !== n || !BAG.open; } },
 ];
-const Tips = { update() { if (TOAST.on || TQ.length || CINE.k > 0) return; for (const t of TIPS) if (!G.hints[t.id] && t.when()) { G.hints[t.id] = 1; toast(L('tip.' + t.id), t.two ? L('tip.' + t.id + '2') : '', t.track ? t.track() : null); return; } } };
+const Tips = { update() { if (TOAST.on || Say.t > 0 || Say.steps.length || TQ.length || CINE.k > 0) return; for (const t of TIPS) if (!G.hints[t.id] && t.when()) { G.hints[t.id] = 1; toast(L('tip.' + t.id), t.two ? L('tip.' + t.id + '2') : '', t.track ? t.track() : null); return; } } };
 const I18N = {
   en: { 'i.wood': 'Wood', 'i.stone': 'Stone', 'i.planks': 'Planks', 'i.wheat': 'Wheat', 'i.fish': 'Raw fish', 'i.cookedfish': 'Grilled fish', 'i.bread': 'Flatbread', 'i.berry': 'Berries', 'i.tart': 'Berry tart',
     'i.seed': 'Seeds', 'i.egg': 'Egg', 'i.friedegg': 'Fried egg', 'i.cake': 'Berry cake', 'i.sapling': 'Sapling', 'i.cseed': 'Carrot seeds', 'i.carrot': 'Carrot', 'i.axe': 'Axe', 'i.hoe': 'Hoe',
@@ -2494,7 +2522,7 @@ const I18N = {
     'newrec': 'New recipe', 'p.bag': 'Bag', 'p.build': 'Build', 'p.cook': 'Cook', 'p.craft': 'Tools', 'p.chest': 'Chest', 'p.map': 'Map', 'b.window': 'Window',
     'm0': 'Resume', 'm1': 'Save', 'm2': 'Multiplayer - soon', 'm3': 'Title', volume: 'Volume', pause: 'Pause', m_resume: 'Resume', m_save: 'Save', m_opt: 'Options', m_quit: 'Quit', o_sound: 'Sound', o_lang: 'Language', o_fx: 'Visual effect', back: 'Back', fx: 'Effect', fx0: 'Sharp', fx1: 'Light', fx2: 'Miniature', saved: 'Saved', needBench: 'Needs a workbench', lang: 'English', day: 'Day',
     new1: 'New recipe', newN: 'New recipes',
-    'tip.move': 'Drag to move', 'tip.act': 'Tap to act', 'tip.fish': 'Bubbles? Tap to fish', 'tip.collect': 'Gather ingredients to survive', 'tip.build': 'Build to last until tomorrow', 'tip.build2': 'Wheat and wood make a bed', 'tip.dive': 'Hold to dive', 'tip.place': 'Tap to place', 'tip.make': 'Tap again to make', },
+    'tip.move': 'Drag to move', 'tip.act': 'Tap to act', 'tip.fish': 'Bubbles? Tap to fish', 'tip.dive': 'Hold to dive', 'tip.place': 'Tap to place', 'tip.make': 'Tap again to make', },
   fr: { 'i.wood': 'Bois', 'i.stone': 'Pierre', 'i.planks': 'Planches', 'i.wheat': 'Blé', 'i.fish': 'Poisson cru', 'i.cookedfish': 'Poisson grillé', 'i.bread': 'Galette', 'i.berry': 'Baies', 'i.tart': 'Tarte aux baies',
     'i.seed': 'Graines', 'i.egg': 'Œuf', 'i.friedegg': 'Œuf au plat', 'i.cake': 'Gâteau aux baies', 'i.sapling': 'Pousse', 'i.cseed': 'Graines de carotte', 'i.carrot': 'Carotte', 'i.axe': 'Hache', 'i.hoe': 'Houe',
     'i.rod': 'Canne à pêche', 'i.frod': 'Canne fine', 'i.bucket': 'Seau', 'i.fiber': 'Fibres', 'i.shell': 'Coquillage', 'i.rope': 'Corde', 'i.raft': 'Radeau', 'i.coconut': 'Noix de coco', 'i.pick': 'Pioche', 'i.pick2': 'Pioche renforcée', 'i.axe2': 'Hache en silex', 'i.hoe2': 'Houe en silex', 'i.flint': 'Silex', 'i.ore': 'Minerai de fer', 'i.stairs': 'Escalier', 'b.stairs': 'Escalier',
@@ -2502,7 +2530,7 @@ const I18N = {
     'newrec': 'Nouvelle recette', 'p.bag': 'Sac', 'p.build': 'Bâtir', 'p.cook': 'Cuisine', 'p.craft': 'Outils', 'p.chest': 'Coffre', 'p.map': 'Carte', 'b.window': 'Fenêtre',
     'm0': 'Reprendre', 'm1': 'Sauver', 'm2': 'Multijoueur - bientôt', 'm3': 'Titre', volume: 'Volume', pause: 'Pause', m_resume: 'Reprendre', m_save: 'Sauvegarder', m_opt: 'Options', m_quit: 'Quitter', o_sound: 'Son', o_lang: 'Langue', o_fx: 'Effet visuel', back: 'Retour', fx: 'Effet', fx0: 'Net', fx1: 'Léger', fx2: 'Maquette', saved: 'Sauvé', needBench: 'Il faut un établi', lang: 'Français', day: 'Jour',
     new1: 'Nouvelle recette', newN: 'Nouvelles recettes',
-    'tip.move': 'Glisse pour bouger', 'tip.act': 'Touche pour agir', 'tip.fish': 'Des bulles ? Touche pour pêcher', 'tip.collect': 'Collecte des ingrédients pour survivre', 'tip.build': 'Construis pour tenir jusqu’à demain', 'tip.build2': 'Du blé et du bois font un lit', 'tip.dive': 'Maintiens pour plonger', 'tip.place': 'Touche pour poser', 'tip.make': 'Touche encore pour fabriquer', },
+    'tip.move': 'Glisse pour bouger', 'tip.act': 'Touche pour agir', 'tip.fish': 'Des bulles ? Touche pour pêcher', 'tip.dive': 'Maintiens pour plonger', 'tip.place': 'Touche pour poser', 'tip.make': 'Touche encore pour fabriquer', },
 };
 let LANG = (() => { try { const l = localStorage.getItem('tiniest-lang'); if (l === 'fr' || l === 'en') return l; } catch (e) { } return (navigator.language || 'en').toLowerCase().startsWith('fr') ? 'fr' : 'en'; })();
 function L(k) { return (I18N[LANG] && I18N[LANG][k]) ?? I18N.en[k] ?? k; }
@@ -2665,7 +2693,9 @@ function updateFX(dt) {
   if (RPOP.ids) RPOP.t += dt;
   Cards.update(dt); RecipeCard.update(dt); Roofs.update(dt); Nudge.update(dt); Backseat.update(dt); Tips.update(); if (P.moving) G.stats.moved = 1; if (!G.paused) { Fauna.update(dt); Weather.update(dt, dt * G.timeScale); }
   for (const f of FLY) if (f.on) { f.t += dt * 2.6; if (f.t >= 1) { f.on = false; BAG.bump = 0.35; headPop(f.n, f.name); } }
-  if (TOAST.on) { TOAST.t += dt; if (TOAST.hold && !TOAST.fin) { TOAST.age += dt; if (TOAST.hold() || TOAST.age > 30) TOAST.fin = true; else TOAST.t = Math.min(TOAST.t, 1); } if (TOAST.t > 2.6) TOAST.on = false; }
+  TOAST.hush = clamp((TOAST.hush || 0) + (Say.t > 0 ? dt : -dt) * 5, 0, 1);
+  if (Say.t > 0) { /* tip on hold */ }
+  else if (TOAST.on) { TOAST.t += dt; if (TOAST.hold && !TOAST.fin) { TOAST.age += dt; if (TOAST.hold() || TOAST.age > 30) TOAST.fin = true; else TOAST.t = Math.min(TOAST.t, 1); } if (TOAST.t > 2.6) TOAST.on = false; }
   else if (TQ.length) { const q = TQ.shift(); TOAST.s = q[0]; TOAST.s2 = q[1]; TOAST.hold = q[2]; TOAST.age = 0; TOAST.fin = false; TOAST.t = 0; TOAST.on = true; }
   if (!P.sleeping && !G.faint) {
     if (n.warmth < 35 && night > 0.3 && Math.random() < dt * 1.5) spawnP(P.x + P.fx * 2, P.y - 4, P.fx * 3, -2, -1, 0.9, PC_BREATH);
@@ -3398,7 +3428,7 @@ function drawHUD0() {
     cardAt();
   }
   if (TOAST.on) {
-    h.globalAlpha = clamp(TOAST.t < 0.25 ? TOAST.t / 0.25 : TOAST.t > 2.1 ? (2.6 - TOAST.t) / 0.5 : 1, 0, 1);
+    h.globalAlpha = clamp(TOAST.t < 0.25 ? TOAST.t / 0.25 : TOAST.t > 2.1 ? (2.6 - TOAST.t) / 0.5 : 1, 0, 1) * (1 - (TOAST.hush || 0));
     const y = SAFE.t + 24 - Math.round((1 - Math.min(1, TOAST.t * 4)) * 3);
     textO(h, TOAST.s, (lowW - textW(TOAST.s)) >> 1, y, 0, 1);
     if (TOAST.s2) { h.globalAlpha *= 0.75; textO(h, TOAST.s2, (lowW - textW(TOAST.s2)) >> 1, y + textH() + 2, 0, 1); }

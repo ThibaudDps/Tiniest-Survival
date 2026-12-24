@@ -34,6 +34,19 @@ Trois gestes, à alterner : **la théorie absurde** (« Si c'est pas une table o
 - `{n}` : numéro du jour (situation `dawn`).
 - Toujours écrire la version **FR et EN**. L'anglais n'est pas une traduction mot à mot : il garde la blague.
 
+## Répliques d'étape (île 1, `STEP_LINES`)
+Une fois par partie. Deux phrases = tirage au sort.
+
+| Moment | Réplique |
+|---|---|
+| Feu touché sans bois | Un feu sans bois, c’est comme une pizza sans ananas. |
+| Premier feu allumé | Ne pas. Tout. Brûler. / Du feu. L’humanité avance. |
+| Premier établi | Une table sans chaises. On fera des outils, du coup. / Et paf, sans regarder la notice. |
+| Premier coup de hache | Rien de personnel, l’arbre. |
+| Premières planches | (rien, volontairement) |
+| La nuit tombe, pas de lit | Il va faire tout noir ! |
+| Nuit noire, toujours pas de lit | T’aurais pas vu un magasin de literie dans le coin ? |
+
 ## Modes de déclenchement
 | Mode | Quand |
 |---|---|
