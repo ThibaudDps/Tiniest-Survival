@@ -42,6 +42,13 @@ Récolter → fabriquer → construire → cultiver / pêcher / cuisiner → exp
 - **Arbres et souches** demandent la hache. Sans elle, le héros refuse avec une réplique.
 - Avec hache : 3–4 bois par arbre.
 
+### 5.1 bis Premier feu ✅
+- **Aucun feu ni lit dans la nature.** La première étape du jeu est de fabriquer son feu.
+- Dès que le sac contient de quoi le faire (2 bois, 3 pierres), la recette sort du marteau, qui pulse, et le héros parle du marteau.
+- Le premier feu allumé révèle l'établi.
+- Tant qu'il n'y a pas de lit, un **lit fantôme** apparaît à côté du feu dès qu'il y a du blé dans le sac. Le toucher avec 3 blés et 2 bois le construit.
+- Pas de feu sous un toit. Un abri réchauffe comme en plein jour et protège de la pluie.
+
 ### 5.2 Outils et améliorations ✅
 **Règle :** les outils de base (hache, pioche, houe, canne) ne s'usent **jamais** et ne prennent pas de place dans le sac (râtelier à part). Les **améliorations** se posent par-dessus et **s'usent à l'usage** (pas avec le temps : un jeu cozy ne doit pas presser). Usées, on revient automatiquement à l'outil de base.
 

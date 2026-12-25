@@ -39,13 +39,33 @@ Une fois par partie. Deux phrases = tirage au sort.
 
 | Moment | Réplique |
 |---|---|
-| Feu touché sans bois | Un feu sans bois, c’est comme une pizza sans ananas. |
+| Nouvelle partie | Haaan… Où suis-je ? puis J’avoue, j’ai passé la cinématique… / Ça m’apprendra à m’endormir sur une bouée. / Et c’est reparti pour un nouveau let’s play ! |
+| Bois + pierres en poche (recette du feu) | Soit le marteau a une idée, soit il est hanté. |
+| Premier feu posé, plus de bois | Un feu sans bois, c’est comme une pizza sans ananas. |
 | Premier feu allumé | Ne pas. Tout. Brûler. / Du feu. L’humanité avance. |
+| Premier poisson cuit | Un poisson pas cuit, c’est un sushi. |
 | Premier établi | Une table sans chaises. On fera des outils, du coup. / Et paf, sans regarder la notice. |
 | Premier coup de hache | Rien de personnel, l’arbre. |
 | Premières planches | (rien, volontairement) |
-| La nuit tombe, pas de lit | Il va faire tout noir ! |
+| La nuit tombe, pas de lit (1 partie sur 3) | Il va faire tout noir ! |
 | Nuit noire, toujours pas de lit | T’aurais pas vu un magasin de literie dans le coin ? |
+
+## Nouvelle recette (`recipe`)
+Dès le premier jour, quand l'encart de recette sort du marteau, au plus une fois par minute. Les répliques d'étape passent avant.
+
+- Tiens ? J’ai le marteau qui vibre. (seulement si le marteau pulse)
+- J’ai appris quelque chose !
+- Je pensais pas que ces trucs iraient ensemble.
+- Une nouvelle entrée dans mon bouquin de recettes !
+- Ah ? Un nouveau truc à crafter.
+
+## Autour du feu
+Pour montrer l'importance du feu sans donner de consigne. Dès le premier jour (`early: 1`).
+
+| Moment | Réplique |
+|---|---|
+| Immobile près du feu (`spotFire`) | Le feu. La première télé de l’humanité. / D’abord le feu. Puis la roue. Puis les réunions. / Le crépitement. L’ASMR des vrais. / Je regarde le feu. Le feu me regarde. |
+| Feu allumé le soir, avec un lit (`fireBed`) | Allez, un feu et au lit. |
 
 ## Modes de déclenchement
 | Mode | Quand |

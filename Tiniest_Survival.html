@@ -49,7 +49,7 @@ const CFG = {
   SAT: 1.15, CONTRAST: 1.06,
   MAT_W: 96, MAT_H: 46,
   SAVE_KEY: 'tiniest-survival-v8', SAVE_EVERY: 8,
-  BUILD: '2026-12-24-01', RESET_ON_UPDATE: true,   // dev phase: a new BUILD wipes the save (set false at release: migrations take over)
+  BUILD: '2026-12-25-01', RESET_ON_UPDATE: true,   // dev phase: a new BUILD wipes the save (set false at release: migrations take over)
 };
 const WPX = CFG.TILE * CFG.WORLD_TILES;  // 768
 const GW = WPX / CFG.CELL;               // 384
@@ -82,11 +82,13 @@ const PAL = {
    - '|' force le retour à la ligne exactement là où tu le mets.
    - '!' au tout début = réplique RARE (tirée environ 1 fois sur 8).
    - {n} = numéro du jour (seulement pour « dawn »).
+   - early: 1 = parle dès le premier jour.
    - chance: 0.6 = ne parle que 6 fois sur 10 quand la situation arrive.
 
    Quand il parle (mode) :
    - 'refus'     : à chaque fois que l'action est refusée (il faut ce retour).
    - 'action'    : au plus 1 action sur 3, et jamais 2 répliques à moins de 12 s.
+   - 'recette'   : à une nouvelle recette, dès le premier jour (cd entre deux).
    - 'situation' : quand ça arrive (nuit, pluie, lapin…), avec une pause
                    propre à la situation (cd, en secondes ; 90 par défaut).
    Pour ajouter une situation : ajoute une entrée ici, puis demande-moi de
@@ -115,7 +117,7 @@ const CONTACT = {
 const CONTACT_ON = false;   // false = pas de silence de départ : il parle dès le début (répliques SAY_LINES). true = premier contact scénarisé
 const CONTACT_RULES = { handsHits: 8, handsWindow: 20, heroTaps: 3, heroWindow: 5, fireFast: 180, cineWait: 150, net: 360 };   // seuils (coups, secondes)
 
-const SAY_RULES = { chatDay: 2, gap: 20, refusGap: 6, refusSame: 25 };   // secondes : entre deux répliques, avant un refus, avant qu'un même refus reparle
+const SAY_RULES = { chatDay: 2, gap: 20, refusGap: 6, refusSame: 25, dusk: 0.33 };   // secondes : entre deux répliques, avant un refus, avant qu'un même refus reparle ; dusk = chance par partie d'entendre « Il va faire tout noir ! »
 /* ---------------------------------------------------------------------
    RÉPLIQUES D'ÉTAPE — le tuto diégétique (île 1)
    Une seule fois par partie, au moment où le joueur vient de faire la chose.
@@ -125,23 +127,31 @@ const SAY_RULES = { chatDay: 2, gap: 20, refusGap: 6, refusSame: 25 };   // seco
    (ambiance) attend le matin du jour SAY_RULES.chatDay.
    --------------------------------------------------------------------- */
 const STEP_LINES = {
-  noWood: { fr: ['Un feu sans bois, c’est comme|une pizza sans ananas.'], en: ['A fire without wood is like|a pizza without pineapple.'] },            // feu touché sans bois
+  start:  { fr: ['Haaan… Où suis-je ?||J’avoue,|j’ai passé la cinématique…', 'Ça m’apprendra|à m’endormir sur une bouée.', 'Et c’est reparti|pour un nouveau let’s play !'],
+            en: ['Uuugh… Where am I?||Okay, fine.|I skipped the cutscene…', 'That’ll teach me|to nap on a pool float.', 'And here we go|for another let’s play!'] },   // nouvelle partie ('||' = deux répliques à la suite)
+  hammer: { fr: ['Soit le marteau a une idée,|soit il est hanté.'], en: ['Either that hammer has an idea,|or it’s haunted.'] },   // bois + pierre en poche : la recette du feu arrive
+  noWood: { fr: ['Un feu sans bois, c’est comme|une pizza sans ananas.'], en: ['A fire without wood is like|a pizza without pineapple.'] },            // premier feu posé, mais plus de bois pour l'allumer
   fire:   { fr: ['Ne pas. Tout. Brûler.', 'Du feu.|L’humanité avance.'], en: ['Must. Not. Burn. Everything.', 'Fire.|Humanity levels up.'] },                  // premier feu allumé
   bench:  { fr: ['Une table sans chaises.|On fera des outils, du coup.', 'Et paf, sans regarder la notice.'], en: ['A table with no chairs.|Tools it is, then.', 'Boom. Didn’t even read|the manual.'] },   // premier établi
   axe:    { fr: ['Rien de personnel, l’arbre.'], en: ['Nothing personal, tree.'] },                                                                            // premier coup de hache
+  sushi:  { fr: ['Un poisson pas cuit,|c’est un sushi.'], en: ['An uncooked fish|is just sushi.'] },   // premier poisson cuit
   dusk:   { fr: ['Il va faire tout noir !'], en: ['It’s about to get very dark!'] },                                                                           // la nuit tombe, pas de lit
   noBed:  { fr: ['T’aurais pas vu un magasin|de literie dans le coin ?'], en: ['Seen any mattress stores|around here?'] },                                    // nuit noire, toujours pas de lit
 };
 const SAY_LINES = {
   // ---- refus (sans outil) ----
-  hands:  { mode: 'refus', fr: ['On est pas dans Minecraft.|Il me faut une hache.', 'Je suis pas un castor.|Avec mes dents, ça va être long.', 'Mamie coupait ça à mains nues.|Mamie mentait. Une hache.'],
-                           en: ['This ain’t Minecraft.|I need an axe.', 'I’m not a beaver.|My teeth would take forever.', 'Grandma did this by hand.|Grandma lied. Axe, please.'] },
-  stump:  { mode: 'refus', fr: ['Ces racines vont jusqu’en enfer.|Sans hache, je les y laisse.', 'Une souche contre mes ongles.|Il me faut une hache.'],
-                           en: ['These roots go down to hell.|No axe, they can stay there.', 'A stump versus my fingernails.|I need an axe.'] },
+  hands:  { mode: 'refus', fr: ['Je ne suis pas un castor !', 'Qui peut couper un arbre|à la main ?!'],
+                           en: ['I’m not a beaver!', 'Who cuts down a tree|with their bare hands?!'] },
+  stump:  { mode: 'refus', fr: ['Arracher une souche à la main.|J’ai des principes.', 'Ces racines vont jusqu’en enfer,|et je n’ai pas de hache.'],
+                           en: ['Pulling a stump by hand?|I have principles.', 'These roots go down to hell,|and I have no axe.'] },
   full:   { mode: 'refus', cd: 20, fr: ['J’ai pas le sac d’Hermione, moi.'], en: ['I don’t have Hermione’s bag.'] },
 
   rockHands: { mode: 'refus', fr: ['On est pas dans Minecraft.|Au poing, non. Une pioche, oui.', 'Ce rocher a tout son temps.|Moi, il me manque une pioche.'],
                            en: ['This ain’t Minecraft.|Fist, no. Pickaxe, yes.', 'That rock has all day.|Me, I’m short one pickaxe.'] },
+
+  // ---- nouvelle recette : dès le premier jour, quand le mini encart sort du marteau (la 1re ligne seulement si le marteau pulse vraiment) ----
+  recipe: { mode: 'recette', cd: 60, fr: ['Tiens ?|J’ai le marteau qui vibre.', 'J’ai appris quelque chose !', 'Je pensais pas|que ces trucs iraient ensemble.', 'Une nouvelle entrée|dans mon bouquin de recettes !', 'Ah ?|Un nouveau truc à crafter.'],
+                                     en: ['Huh?|My hammer is vibrating.', 'I learned something!', 'Didn’t think|those things went together.', 'A new entry|in my recipe book!', 'Oh?|A new thing to craft.'] },
 
   // ---- actions ----
   chop:   { mode: 'action', fr: ['Tu me regardes de haut, l’arbre.|Profites-en.', 'Timber !'], en: ['Looking down on me, tree?|Enjoy it while it lasts.', 'Timber!'] },
@@ -184,7 +194,6 @@ const SAY_LINES = {
   dawn:      { mode: 'situation', cd: 60,  fr: ['Jour {n}.|Toujours aucun scénario.'], en: ['Day {n}.|Still no plot.'] },
   edge:      { mode: 'situation', cd: 240, fr: ['La suite, ce sera|un DLC à 40 balles.'], en: ['The rest will be|a $40 DLC.'] },
   walk:      { mode: 'situation', cd: 300, fr: ['Si je marche assez,|il y a peut-être un boss.'], en: ['If I walk long enough,|maybe there’s a boss.'] },
-  newGame:   { mode: 'situation', cd: 0,   fr: ['Nouveau jour, nouvelle île.|Cette fois, je vais au bout. Promis.'], en: ['New day, new island.|This time I finish it. Promise.'] },
   faint:     { mode: 'situation', cd: 600, fr: ['!WASTED.'], en: ['!WASTED.'] },
   idle:      { mode: 'situation', cd: 120, fr: ['Tu peux me bouger, hein.', 'On m’avait promis du cozy.', 'Je suis 8 pixels de pure testostérone.', 'Le dev a dit qu’il se passerait|un truc ici.',
                                              '!Avant, j’étais un aventurier.|Et puis j’ai pris une flèche dans le c…', '!FUS RO… non, je rigole.'],
@@ -198,7 +207,9 @@ const SAY_LINES = {
   calm:       { mode: 'situation', cd: 150, chance: 0.5, fr: ['On n’est pas bien, là ?', '!Si quelqu’un filme,|je veux un droit à l’image.', '!Le jeu est en pause ?|Ah non, c’est moi.'],
                                                        en: ['Isn’t this nice?', '!If someone’s filming,|I want image rights.', '!Is the game paused?|Oh no, that’s just me.'] },
   spotWater:  { mode: 'situation', cd: 150, fr: ['T’inquiète, je me les gèle.', 'Les pieds dans l’eau. La vraie vie.'], en: ['Don’t worry, I’m freezing.', 'Feet in the water. Living the life.'] },
-  spotFire:   { mode: 'situation', cd: 150, fr: ['Le crépitement.|L’ASMR des vrais.', 'Je regarde le feu.|Le feu me regarde.'], en: ['That crackle.|ASMR for real men.', 'I stare at the fire.|The fire stares back.'] },
+  spotFire:   { mode: 'situation', early: 1, cd: 150, fr: ['Le feu. La première télé|de l’humanité.', 'D’abord le feu. Puis la roue.|Puis les réunions.', 'Le crépitement.|L’ASMR des vrais.', 'Je regarde le feu.|Le feu me regarde.'],
+                                                en: ['Fire.|Humanity’s first TV.', 'First, fire. Then the wheel.|Then meetings.', 'That crackle.|ASMR for real men.', 'I stare at the fire.|The fire stares back.'] },
+  fireBed:    { mode: 'situation', early: 1, cd: 300, fr: ['Allez, un feu et au lit.'], en: ['Right. A fire, then bed.'] },   // il allume un feu le soir et il a un lit
   spotNight:  { mode: 'situation', cd: 150, fr: ['Les étoiles. Ou des bugs.|Joli quand même.', 'Si un truc bouge dans le noir,|on coupe.'], en: ['Stars. Or bugs.|Pretty anyway.', 'If something moves in the dark,|we cut.'] },
   spotRain:   { mode: 'situation', cd: 150, fr: ['Pluie, musique douce…|Il manque un chat.'], en: ['Rain, soft music…|All we need is a cat.'] },
   spotDeck:   { mode: 'situation', cd: 150, fr: ['Mon royaume. Quatre planches.'], en: ['My kingdom. Four planks.'] },
@@ -301,7 +312,7 @@ const BUILDS = [
   { id:'door',  ent:'door',    cost:[['planks',3]],            icon:'i_door',  name:'DOOR', cells:[1,1], rot:true, bench:true },
   { id:'window', ent:'window', cost:[['planks',2], ['fiber',1]],  icon:'i_window', name:'WINDOW', cells:[1,1], rot:true, bench:true },
   { id:'roof',  ent:'roof',    cost:[['planks',1], ['wheat',2]], icon:'i_roof',  name:'ROOF', tile:true, bench:true },
-  { id:'camp',  ent:'firepit', cost:[['wood',2], ['stone',3]], icon:'i_camp',  name:'CAMPFIRE', known:'camp', cells:[2,1] },   // revealed by touching a campfire
+  { id:'camp',  ent:'firepit', cost:[['wood',2], ['stone',3]], icon:'i_camp',  name:'CAMPFIRE', known:'camp', cells:[2,1] },   // revealed by carrying enough wood and stones (Nudge)
   { id:'remove', ent:null,     cost:[],                        icon:'x_full',  name:'REMOVE', remove:true },   // stays on until the hammer is tapped
 ];
 // Mat pages = tabs in the mat header. near: only listed while standing by that station.
@@ -360,8 +371,8 @@ const ACTIONS = {
   soil: { icon: e => { const a = Farm.act(e); return a === 'sow' ? ITEMS[Farm.seedFor()].icon : a === 'water' ? 'i_bucket' : ITEMS[CROPS[e.v].item].icon; }, can: e => !!Farm.act(e),
           run: e => { const a = Farm.act(e); if (a === 'sow') Farm.sow(e, Farm.seedFor()); else if (a === 'water') Farm.water(e); else if (a === 'harvest') Farm.harvest(e); } },
   cut:  { icon:'i_seed',  can: e => e.st === 0, run: e => cutTall(e) },
-  fire: { icon: e => { if (!G.known.camp) return (G.inv.wood | 0) > 0 ? 'i_wood' : 'i_camp'; const i = cookIndex(e); return i >= 0 ? ITEMS[COOK[i].from].icon : 'i_wood'; }, can: e => !G.known.camp || cookIndex(e) >= 0 || canFuel(e),
-          run: e => !G.known.camp ? tapFire(e) : cookIndex(e) >= 0 ? startCook(e) : fuelFire(e) },
+  fire: { icon: e => { const i = cookIndex(e); return i >= 0 ? ITEMS[COOK[i].from].icon : 'i_wood'; }, can: e => cookIndex(e) >= 0 || canFuel(e) || e.fuel <= 0 && !G.stats.firesLit,
+          run: e => cookIndex(e) >= 0 ? startCook(e) : canFuel(e) ? fuelFire(e) : (actStart('reach', 0.3), Say.step('noWood')) },
   bed:  { icon: e => e.st ? 'a_sleep' : 'i_ham', can: e => e.st === 1 || (G.known.bed && has(BED_COST)), run: e => e.st ? Sleep.start(e) : buildBed(e) },
   fish: { icon:'i_fish', can: e => true, run: e => Fishing.cast(e) },
   bench: { icon:'a_axe', can: e => true, run: e => Bag.show('craft') },
@@ -1228,36 +1239,28 @@ function genEntities() {
     const x = WPX / 2 + dx * (coast - 30), y = WPX / 2 + dy * (coast - 30), t = terrAt(x, y);
     if ((t === T_GRASS || t === T_FOREST) && !nearCliff(x | 0, y | 0, 40)) { sx = x; sy = y; break; }
   }
-  const pits = [[sx + 18, sy - 10]];
-  for (let k = 0; k < 160 && pits.length < 6; k++) {
-    const x = 64 + rng() * (WPX - 128), y = 64 + rng() * (WPX - 128);
-    if (terrAt(x, y) !== T_GRASS || terrAt(x - 17, y + 3) !== T_GRASS || nearCliff(x | 0, y | 0, 26) || nearCliff((x - 17) | 0, (y + 3) | 0, 14)) continue;
-    let ok = true; for (const p of pits) if ((p[0] - x) ** 2 + (p[1] - y) ** 2 < 180 * 180) ok = false;
-    if (ok) pits.push([x, y]);
-  }
   for (let i = E.length - 1; i >= 0; i--) {   // nothing on a face, a rim or the stairs
     const e = E[i], r = e.def.solid > 0 ? 8 : 4; if (nearCliff(e.x, e.y, r) || nearCliff(e.x, e.y - 3, r) || e.def.solid > 0 && nearRamp(e.x, e.y, 16)) E.splice(i, 1); }
   for (let i = E.length - 1; i >= 0; i--) {
     const e = E[i]; let kill = (e.x - sx) ** 2 + (e.y - sy) ** 2 < 26 * 26 && e.type !== 'grass' && e.type !== 'fern' && e.type !== 'shroom';
-    for (const p of pits) if ((e.x - p[0]) ** 2 + (e.y - p[1]) ** 2 < 16 * 16 || (e.x - p[0] + 17) ** 2 + (e.y - p[1] - 3) ** 2 < 12 * 12) kill = true;
     if (kill) E.splice(i, 1);
   }
-  for (const p of pits) { addEnt('firepit', p[0], p[1]); addEnt('bed', p[0] - 17, p[1] + 3); }
   return [Math.round(sx), Math.round(sy)];
 }
 // World-gen v2 extras: logs + stumps, appended after the v1 entities. Saves older than gen 4 get their indices shifted on load.
 let GEN_N0 = 0, GEN_NX = 0;
 function genExtras(sx, sy) {
   GEN_N0 = E.length;
-  const rng = mulberry32(SEED ^ 0x10a95), pits = E.filter(e => e.type === 'firepit');
+  const rng = mulberry32(SEED ^ 0x10a95);
   const free = (x, y, r) => { const t = terrAt(x, y); if (t !== T_GRASS && t !== T_FOREST && t !== T_SAND) return false;
     for (const q of [[-6, 0], [6, 0], [0, -3], [0, 2]]) if (isWater(terrAt(x + q[0], y + q[1]))) return false;
-    for (const p of pits) if (Math.hypot(p.x - x, p.y - y) < 24) return false; if (nearCliff(x | 0, y | 0, 12)) return false;
+    if (nearCliff(x | 0, y | 0, 12)) return false;
     for (const e of E) if (e.def.solid > 0 || e.def.action === 'gather' || e.type === 'wheat' || e.type === 'bush') { if (Math.abs(e.x - x) < r && Math.abs(e.y - y) < r * 0.7) return false; }
     return true; };
   const put = (type, x, y) => { addEnt(type, x, y); };
   // a few right by the start: the very first wood shouldn't need an axe
-  for (let k = 0, n = 0; k < 160 && n < 4; k++) { const a = rng() * 6.283, d = 30 + rng() * 26, x = sx + Math.cos(a) * d, y = sy + Math.sin(a) * d; if (free(x, y, 12)) { put(n < 3 ? 'log' : 'snag', x, y); n++; } }
+  for (let k = 0, n = 0; k < 300 && n < 6; k++) { const a = rng() * 6.283, d = 30 + rng() * 26, x = sx + Math.cos(a) * d, y = sy + Math.sin(a) * d; if (free(x, y, 12)) { put(n < 5 ? 'log' : 'snag', x, y); n++; } }
+  for (let k = 0, n = 0; k < 300 && n < 6; k++) { const a = rng() * 6.283, d = 18 + rng() * 32, x = sx + Math.cos(a) * d, y = sy + Math.sin(a) * d; if (free(x, y, 7)) { put('pebble', x, y); n++; } }   // and enough stones for the first fire
   for (let k = 0, n = 0; k < 3400 && n < 80; k++) {   // scattered over meadows and along forest edges
     const x = 16 + rng() * (WPX - 32), y = 16 + rng() * (WPX - 32), t = terrAt(x, y); if (t !== T_GRASS && t !== T_FOREST) continue;
     const f = fgrid[(((y - 1) / 2) | 0) * GW + (((x - 1) / 2) | 0)] || 0; if (rng() > (f > 0.47 ? 0.6 : 0.2)) continue;
@@ -1291,7 +1294,7 @@ function underRoof(x, y) { return ROOF[clamp((y / 16) | 0, 0, FLN - 1) * FLN + c
 function rebuildCover() {
   COVER.fill(0); FLOOR.fill(0); ROOF.fill(0);
   for (const e of PLACED) { if (e.type === 'roof' && !e.gone) { ROOF[((e.y / 16) | 0) * FLN + ((e.x / 16) | 0)] = 1; continue; }
-    if (!(e.built || e.type === 'soil') || e.gone) continue; const b = fpBox(e.type, e.x, e.y, e.v);
+    if (!(e.built || e.type === 'soil') || e.gone || isGhost(e)) continue; const b = fpBox(e.type, e.x, e.y, e.v);
     if (e.type === 'floor') FLOOR[((e.y / 16) | 0) * FLN + ((e.x / 16) | 0)] = 1;
     for (let cy = Math.max(0, (b[2] / CV) | 0); cy <= Math.min(CVN - 1, ((b[3] - 1) / CV) | 0); cy++) for (let cx = Math.max(0, (b[0] / CV) | 0); cx <= Math.min(CVN - 1, ((b[1] - 1) / CV) | 0); cx++) COVER[cy * CVN + cx] = 1; }
 }
@@ -1314,11 +1317,11 @@ const Grab = {   // hold a finger on something you built: it comes up in your ha
     if (this.done || Build.on || BAG.open || MapUI.open || Title.open || P.swim || P.sleeping || G.faint) return;
     if (Input.maxD >= CFG.TAP_PX || performance.now() - Input.t0 < 450) return;
     const wx = CAM.l + Input.ox * dprUsed / scale, wy = CAM.t + Input.oy * dprUsed / scale; let best = null, bd = 1e9;
-    for (const e of PLACED) { if (e.gone || !e.built || e.type === 'soil' || !BUILDS.some(q => q.ent === e.type)) continue;
+    for (const e of PLACED) { if (e.gone || !e.built || isGhost(e) || e.type === 'soil' || !BUILDS.some(q => q.ent === e.type)) continue;
       const bx = fpBox(e.type, e.x, e.y, e.v | 0); if (wx < bx[0] - 4 || wx > bx[1] + 4 || wy < Math.min(bx[2], e.y - 12) - 2 || wy > bx[3] + 4) continue;
       const d = Math.hypot(e.x - wx, e.y - 4 - wy); if (d < bd) { bd = d; best = e; } }
     const f = G.focus;   // or hold anywhere while a built thing has the focus (a bit longer, so a resting thumb doesn't grab it)
-    if (!best && f && f.built && !f.gone && PLACED.includes(f) && BUILDS.some(q => q.ent === f.type) && G.clock - G.focusAt > 0.3 && performance.now() - Input.t0 > 600) best = f;
+    if (!best && f && f.built && !isGhost(f) && !f.gone && PLACED.includes(f) && BUILDS.some(q => q.ent === f.type) && G.clock - G.focusAt > 0.3 && performance.now() - Input.t0 > 600) best = f;
     if (!best || Math.hypot(best.x - P.x, best.y - P.y) > 60 || P.sleeping === best) return;
     this.done = true; const e = best, B = BUILDS.find(q => q.ent === e.type);
     if (BAG.chest === e) Bag.close(); e.gone = 1; if (e.type === 'stairs') carveStair(e, false); rebuildCover(); indexEntities();
@@ -1390,11 +1393,12 @@ const Build = {
       if (wet === pts.length && !nb) return false;
     } else for (const q of pts) if (isWater(terrAt(q[0], q[1])) && !floorAt(q[0], q[1]) && !(LINEAR[b.ent] && (floorAt(q[0], q[1] + 8) || floorAt(q[0] + 4, q[1]) || floorAt(q[0] - 4, q[1])))) return false;   // a wall/fence may stand on a deck's edge
     if (!flatBox(bx[0], bx[1] - 1, bx[2], bx[3] - 1) || lvAt(x, y - 1) !== lvAt(P.x, P.y) && !floorAt(x, y - 1)) return false;
-    if (b.tile) { if ((b.ent === 'roof' ? ROOF : FLOOR)[((y / 16) | 0) * FLN + ((x / 16) | 0)]) return false; if (b.ent === 'roof') return true; }   // roofs float over everything
+    if (b.tile) { if ((b.ent === 'roof' ? ROOF : FLOOR)[((y / 16) | 0) * FLN + ((x / 16) | 0)]) return false; if (b.ent === 'roof') return this.near(x, y, 24, e => e.type !== 'firepit' || e.gone || Math.abs(e.x - x) > 12 || Math.abs(e.y - 3 - y) > 11); }   // roofs float over everything, except an open fire
     else if (!b.walk && P.x > bx[0] - 2 && P.x < bx[1] + 2 && P.y > bx[2] - 1 && P.y < bx[3] + 2) return false;   // never wall the player in
+    if (b.ent === 'firepit' && [-6, 0, 6].some(d => underRoof(x + d, y - 1) || underRoof(x + d, y - 6))) return false;   // no open fire under a thatch roof
     if (b.ground) { const t = terrAt(x, y - 3); if (t !== T_GRASS && t !== T_FOREST) return false; }
     return this.near(x, y, 24, e => {
-      if (e.gone || hiddenEnt(e) || SMALL[e.type] || e.type === 'floor' || (b.tile && e.built)) return true;   // floors and objects stack; pebbles, shells and grass never block a build
+      if (e.gone || hiddenEnt(e) || isGhost(e) || SMALL[e.type] || e.type === 'floor' || (b.tile && e.built)) return true;   // floors and objects stack; pebbles, shells and grass never block a build
       if (LINEAR[b.ent] && LINEAR[e.type]) { const same = e.x === x && e.y === y && (e.v | 0) === v; if (same && (b.ent === 'door' || b.ent === 'window') && e.type === 'wall') { this.swap = e; return true; } return !same; }   // fences / walls / doors join at shared posts; a door may replace a wall
       if (e.type === 'roof') return true;
       const q = fpBox(e.type, e.x, e.y, e.v); return !(bx[0] < q[1] && q[0] < bx[1] && bx[2] < q[3] && q[2] < bx[3]);
@@ -1402,7 +1406,7 @@ const Build = {
   },
   pick(px, py) {   // nearest built thing in front, objects before floors
     let best = null, bs = 1e9;
-    for (const e of PLACED) { if (!(e.built || e.type === 'soil') || e.gone) continue; const d = Math.hypot(e.x - px, (e.type === 'floor' ? e.y : e.y - 3) - py) + (e.type === 'floor' ? 5 : 0); if (d < 13 && d < bs) { bs = d; best = e; } }
+    for (const e of PLACED) { if (!(e.built || e.type === 'soil') || e.gone || isGhost(e)) continue; const d = Math.hypot(e.x - px, (e.type === 'floor' ? e.y : e.y - 3) - py) + (e.type === 'floor' ? 5 : 0); if (d < 13 && d < bs) { bs = d; best = e; } }
     return best;
   },
   canPick(e) {
@@ -1458,6 +1462,7 @@ const CINE = { calm: 0, k: 0, a: 0, ox: 0, oy: 0, fx: 0, fy: 0, t: 0, zoom: fals
     const t = terrAt(P.x, P.y), spots = [];
     if (P.wade) spots.push('spotWater'); if (G.nearFire) spots.push('spotFire'); if (Time.night() > 0.5) spots.push('spotNight');
     if (Weather.rain > 0.4) spots.push('spotRain'); if (floorAt(P.x, P.y)) spots.push('spotDeck'); if (t === T_FOREST) spots.push('spotForest'); if (t === T_SAND) spots.push('spotBeach');
+    if (G.nearFire && G.day < SAY_RULES.chatDay) return Say.event('spotFire');   // first day: only the fire gets him talking
     Say.event(spots.length && Math.random() < 0.6 ? spots[(Math.random() * spots.length) | 0] : 'calm');
   },
   say() { if (Math.random() < 0.6) Say.event('cine'); if (Say.t <= 0) this.spot(); },   // cutscene starts: mostly a cutscene line, else one about the spot
@@ -1581,18 +1586,20 @@ const Contact = { on: false, q: [], gap: 0, hits: [], taps: [],
 // The next useful thing to make. The hammer pulses when one becomes possible, until the player has had a look
 const Nudge = { seen: {}, keys: [], chk: 0, since: 0,
   ready() {
-    const out = [], built = t => PLACED.some(e => e.type === t && !e.gone), cost = id => BUILDS.find(b => b.id === id).costO;
+    const out = [], built = t => PLACED.some(e => e.type === t && !e.gone && !isGhost(e)), cost = id => BUILDS.find(b => b.id === id).costO;
     if (G.known.bench && !built('bench') && has(cost('bench'))) out.push('bench');
     for (const id of ['rod', 'axe', 'pick', 'hoe']) { const c = CRAFTS.find(q => q.id === id); if (!Tools.has(id) && (!c.key || G.known['c_' + id]) && (!c.bench || built('bench')) && recipeReady(c)) out.push(id); }
     if (!Tools.has('rod') && !G.inv.rope && (G.inv.fiber | 0) >= 3 && (G.inv.wood | 0) >= 2) out.push('rope');   // the rod starts with a rope
-    if (G.known.camp && !G.camps.length && has(cost('camp'))) out.push('camp');
+    if (G.known.camp && !G.stats.firesLit && !built('firepit') && has(cost('camp'))) out.push('camp');
     if (G.known.bed && !built('bed') && !G.stats.beds && has(cost('bed'))) out.push('bed');
     return out;
   },
   update(dt) {
-    this.chk -= dt; if (this.chk > 0) return; this.chk = 0.5; this.keys = this.ready();
+    this.chk -= dt; if (this.chk > 0) return; this.chk = 0.5; BedGhost.sync();
+    if (!G.known.camp && has(BUILDS.find(b => b.id === 'camp').costO)) { Discover.learn('camp'); Say.step('hammer'); }   // step one of the game: wood + stones in the bag = the campfire
+    this.keys = this.ready();
     if (BAG.open && (BAG.page === 'build' || BAG.page === 'craft') || Build.on) for (const k of this.keys) this.seen[k] = 1;
-    this.since = this.pending() ? this.since + 0.5 : 0; if (this.since > 25) Backseat.poke('hammer');
+    this.since = this.pending() ? this.since + 0.5 : 0;
   },
   pending() { return this.keys.some(k => !this.seen[k]) || !!BAG.newRec.build; },
   wave() { return Math.max(0, Math.sin(G.clock * 6)); },
@@ -1604,19 +1611,19 @@ const BACKSEAT = {
   axe:    { fr: ['Si c’est pas une table ouija,|on y fait sûrement des haches.'], en: ['Unless that’s a ouija board,|it probably makes axes.'] },
   pick:   { fr: ['J’ai rêvé d’un établi, d’une|corde et d’une pioche. Louche.'], en: ['I dreamt of a workbench, rope|and a pickaxe. Suspicious.'] },
   full:   { fr: ['Mon dos vote pour un coffre.|Je suis de son avis.'], en: ['My back votes for a chest.|I’m siding with it.'] },
-  hammer: { fr: ['Soit le marteau a une idée,|soit il est hanté.'], en: ['Either that hammer has an idea,|or it’s haunted.'] },
 };
 const Backseat = { n: {}, used: {}, at: {}, q: null, t: 0, age: 0,
   poke(k) {
-    const need = k === 'hammer' ? 1 : 2; this.n[k] = (this.n[k] | 0) + 1;
-    if (this.q || this.n[k] < need || (this.used[k] | 0) >= (k === 'hammer' ? 1 : 2) || G.clock < (this.at[k] || 0)) return;
+    this.n[k] = (this.n[k] | 0) + 1;
+    if (this.q || this.n[k] < 2 || (this.used[k] | 0) >= 2 || G.clock < (this.at[k] || 0)) return;
     this.q = k; this.t = 0.8; this.age = 0;
   },
   update(dt) {
     if (!this.q) return; if ((this.age += dt) > 12) { this.q = null; return; }
     if (!Contact.met() || Contact.on || Say.t > 0 || P.sleeping || BAG.open || G.faint) return;
     if ((this.t -= dt) > 0) return;
-    let k = this.q; this.q = null; this.n[k] = 0; this.used[k] = (this.used[k] | 0) + 1; this.at[k] = G.clock + 120;
+    let k = this.q; this.q = null; if ((k === 'axe' || k === 'pick') && !G.known.bench) return;   // no fire yet = no bench recipe: that hint would lead nowhere
+    this.n[k] = 0; this.used[k] = (this.used[k] | 0) + 1; this.at[k] = G.clock + 120;
     if (k === 'axe') { if (Tools.has('axe')) return; if (!PLACED.some(e => e.type === 'bench' && !e.gone)) k = 'bench'; }
     const l = BACKSEAT[k][LANG] || BACKSEAT[k].fr; Say.line(l[0]); Say.lastAt = G.clock;
   },
@@ -1627,12 +1634,13 @@ const Say = { ls: [], n: 0, t: 0, d: 0, cd: {},   // the hero talks: typed out j
   event(id, vars) {   // a moment that may get a line (rules in SAY_LINES)
     const S = SAY_LINES[id]; if (!S || !Contact.met() || Contact.on || this.t > 0 || G.paused || P.sleeping && id !== 'sleep') return;   // silent until the first contact
     const mode = S.mode || 'situation', now = G.clock;
-    if (mode !== 'refus' && G.day < SAY_RULES.chatDay) return;   // first day: only refusals, clues and step lines
+    if (mode !== 'refus' && mode !== 'recette' && !S.early && G.day < SAY_RULES.chatDay) return;   // first day: only refusals, clues, step lines and new recipes
     if (mode === 'refus') { if (now - this.lastAt < SAY_RULES.refusGap || now < (this.cd[id] || 0)) return; }
     else { if (id !== 'faint' && now - this.lastAt < SAY_RULES.gap || now < (this.cd[id] || 0)) return;
       if (mode === 'action') { this.count++; if (this.count < 3) return; this.count = 0; } }
     if (S.chance && Math.random() > S.chance) return;
-    const all = S[LANG] || S.fr; if (!all || !all.length) return;
+    let all = S[LANG] || S.fr; if (!all || !all.length) return;
+    if (id === 'recipe' && !Nudge.pending()) all = all.slice(1);   // no hammer talk when the hammer is still
     const rare = all.filter(l => l[0] === '!'), com = all.filter(l => l[0] !== '!');
     let pool = rare.length && (!com.length || Math.random() < 0.125) ? rare : com;
     if (!com.length && rare.length && Math.random() > 0.125 && mode !== 'refus' && id !== 'newItem' && id !== 'faint') return;   // rare-only moments stay rare
@@ -1646,15 +1654,17 @@ const Say = { ls: [], n: 0, t: 0, d: 0, cd: {},   // the hero talks: typed out j
   stepUpdate(dt) {
     const q = this.steps[0]; if (!q) return; if ((q.age += dt) > 30) { this.steps.shift(); return; }
     if (this.t > 0 || BAG.open || MapUI.open || Title.open || P.sleeping || G.faint || Contact.on || q.age < 0.5) return;
-    this.steps.shift(); const l = STEP_LINES[q.id][LANG] || STEP_LINES[q.id].fr; this.line(l[(Math.random() * l.length) | 0]); this.lastAt = G.clock;
+    this.steps.shift(); const l = STEP_LINES[q.id][LANG] || STEP_LINES[q.id].fr, a = q.rest || l[(Math.random() * l.length) | 0].split('||');
+    this.line(a[0]); if (a.length > 1) this.steps.unshift({ id: q.id, age: 0, rest: a.slice(1) }); this.lastAt = G.clock;
   },
   nightfall() {   // first evening without a bed
-    if (G.day >= SAY_RULES.chatDay || G.time < 0.6 && G.time > 0.25 || P.sleeping || PLACED.some(e => e.type === 'bed' && !e.gone)) return;
-    const n = Time.night(); if (n > 0.95) { if (G.known.s_dusk) this.step('noBed'); } else if (n > 0.3 && G.time > 0.6) this.step('dusk');
+    if (G.day >= SAY_RULES.chatDay || G.time < 0.6 && G.time > 0.25 || P.sleeping || PLACED.some(e => e.type === 'bed' && e.st === 1 && !e.gone)) return;
+    const n = Time.night(); if (n > 0.95) { if (G.known.s_dusk) this.step('noBed'); } else if (n > 0.3 && G.time > 0.6 && !G.known.s_dusk) { if (Math.random() < SAY_RULES.dusk) this.step('dusk'); else G.known.s_dusk = 1; }   // drawn once per game; the bed line at full night still comes
   },
   watch(dt) {   // situations the world brings, checked a few times a second
     this.wt = (this.wt || 0) - dt; if (this.wt > 0) return; this.wt = 0.5;
     if (G.faint || BAG.open) return; const n = G.needs, nt = Time.night();
+    if (G.fresh && !Title.open) this.step('start');
     this.nightfall();
     if (this.pNight < 0.5 && nt >= 0.5) this.event('night'); this.pNight = nt;
     if (!this.pRain && Weather.target > 0) this.event('rain'); this.pRain = Weather.target > 0;
@@ -1774,7 +1784,7 @@ const Needs = {
       if (n.warmth <= 0) n.stamina -= 0.6 * dt;
       if (n.warmth < 25) n.stamina -= 0.4 * dt * (1 - n.warmth / 25);
     }
-    if (G.nearFire) n.warmth += (s ? 2 : 4) * dt; else if (Roofs.inside) n.warmth += 0.3 * dt; else if (night > 0.5) n.warmth -= (s ? 0.2 : 0.45) * night * dt; else n.warmth += 0.6 * dt;
+    if (G.nearFire) n.warmth += (s ? 2 : 4) * dt; else if (Roofs.inside) n.warmth += 0.6 * dt; else if (night > 0.5) n.warmth -= (s ? 0.2 : 0.45) * night * dt; else n.warmth += 0.6 * dt;
     if (P.swim && !P.raft) n.warmth -= 1.2 * dt; else if (P.wade) n.warmth -= 0.3 * dt;
     if (Weather.rain > 0.3 && !Roofs.inside && !G.nearFire && !s) n.warmth -= 0.5 * Weather.rain * dt;
     for (const k in n) n[k] = clamp(n[k], 0, 100);
@@ -1812,7 +1822,7 @@ const RecipeCard = {
   update(dt) {
     if (BAG.open) return;
     if (this.cur) { this.t += dt; if (this.t > this.DUR) this.cur = null; }
-    else if (this.q.length) { this.cur = this.q.shift(); this.t = 0; Snd.ui('tap'); }
+    else if (this.q.length) { this.cur = this.q.shift(); this.t = 0; Snd.ui('tap'); if (!Say.steps.length) Say.event('recipe'); }   // a step line (first fire…) goes first
   },
   draw(h, sx, hy) {
     const k = this.cur; if (!k || BAG.open || CINE.k > 0) return;
@@ -2288,15 +2298,34 @@ function cookIndex(e) {
   return -1;
 }
 function startCook(e) { const i = cookIndex(e); if (i < 0) return; Inv.take(COOK[i].from, COOK[i].n); if (COOK[i].also) Inv.take(COOK[i].also[0], COOK[i].also[1]); e.cook = i; e.ct = 0; actStart('reach', 0.3); }
-function tapFire(e) {   // first tap teaches the campfire recipe, and lights it in the same go if you carry wood
-  if (!G.known.camp) { actStart('reach', 0.3); Discover.learn('camp'); if (!canFuel(e) && e.fuel <= 0) Say.step('noWood'); }
-  if (canFuel(e)) fuelFire(e);
-}
 function fuelFire(e) {
   Inv.take('wood', 1); const was = e.fuel > 0; e.fuel = Math.min(e.def.fuelMax, e.fuel + e.def.fuelPer); actStart('reach', 0.3);
-  burst(e.x, e.y - 2, 6, PC_EMBER); if (!was) { G.stats.firesLit++; Camps.discover(e); Discover.learn('bench'); if (G.stats.firesLit === 1) { Contact.fire(); Say.step('fire'); } } if (G.stats.firesLit > 1) Say.event('fire');
+  burst(e.x, e.y - 2, 6, PC_EMBER); if (!was) { G.stats.firesLit++; Camps.discover(e); Discover.learn('bench'); if (G.stats.firesLit === 1) { Contact.fire(); Say.step('fire'); } } if (G.stats.firesLit > 1) { if (Time.night() > 0.3 && (G.time > 0.6 || G.time < 0.2) && PLACED.some(q => q.type === 'bed' && q.st === 1 && !q.gone)) Say.event('fireBed'); Say.event('fire'); }
 }
-function buildBed(e) { for (const k in BED_COST) Inv.take(k, BED_COST[k]); e.st = 1; G.stats.beds++; actStart('reach', 0.4); burst(e.x, e.y - 1, 10, PC_WHEAT); XP.gain('craft', 6); }
+function isGhost(e) { return e.type === 'bed' && e.st === 0; }
+// A see-through bed waits next to the home fire while there's no real one (it shows once there's wheat in the bag, tap = build)
+const BedGhost = { key: '',
+  spot(f) {
+    for (const [dx, dy, v] of [[-17, 3, 0], [17, 3, 0], [-17, -5, 0], [17, -5, 0], [0, 15, 0], [0, -12, 0], [-15, 8, 1], [15, 8, 1]]) {
+      const x = f.x + dx, y = f.y + dy, b = fpBox('bed', x, y, v);
+      if (b[0] < 4 || b[2] < 4 || b[1] > WPX - 4 || b[3] > WPX - 4 || !flatBox(b[0], b[1] - 1, b[2], b[3] - 1) || lvAt(x, y - 1) !== lvAt(f.x, f.y - 1)) continue;
+      if ([[b[0], b[2]], [b[1] - 1, b[2]], [b[0], b[3] - 1], [b[1] - 1, b[3] - 1]].some(q => isWater(terrAt(q[0], q[1])) && !floorAt(q[0], q[1]))) continue;
+      if (Build.near(x, y, 24, e => { if (isGhost(e) || hiddenEnt(e) || SMALL[e.type] || e.type === 'floor' || e.type === 'roof') return true;
+        const q = fpBox(e.type, e.x, e.y, e.v); return !(b[0] < q[1] && q[0] < b[1] && b[2] < q[3] && q[2] < b[3]); })) return [x, y, v];
+    }
+    return null;
+  },
+  sync() {
+    if (Build.carry) return;
+    const f = E[G.homeCamp], want = !!f && f.type === 'firepit' && !f.gone && !PLACED.some(e => e.type === 'bed' && e.st === 1 && !e.gone);
+    const key = want ? [f.x, f.y, PLACED.length, PLACED.reduce((n, e) => n + (e.gone ? 1 : 0), 0)].join() : ''; if (key === this.key) return;
+    const s = want ? this.spot(f) : null; let g = PLACED.find(isGhost);
+    if (s) { if (!g) { g = addEnt('bed', s[0], s[1], s[2]); PLACED.push(g); } g.x = s[0]; g.y = s[1]; g.v = s[2]; g.gone = 0; } else if (g) g.gone = 1;
+    if (g) indexEntities();
+    this.key = want ? [f.x, f.y, PLACED.length, PLACED.reduce((n, e) => n + (e.gone ? 1 : 0), 0)].join() : '';
+  },
+};
+function buildBed(e) { for (const k in BED_COST) Inv.take(k, BED_COST[k]); e.st = 1; e.built = 1; G.stats.beds++; rebuildCover(); indexEntities(); save(); actStart('reach', 0.4); burst(e.x, e.y - 1, 10, PC_WHEAT); XP.gain('craft', 6); }
 
 function updateFocus() {
   if (P.sleeping || Fishing.st || G.faint || (P.swim && !P.raft) || BAG.open || Build.on) { G.focus = null; G.focusAt = G.clock; return; }
@@ -2345,7 +2374,7 @@ function blocked(x, y) {
   return false;
 }
 function respawnAfterFaint() {
-  const b = G.homeBed >= 0 && E[G.homeBed] && E[G.homeBed].st === 1 && !E[G.homeBed].gone ? E[G.homeBed] : (G.homeCamp >= 0 && E[G.homeCamp] && !E[G.homeCamp].gone) ? E[G.homeCamp] : E.find(e => e.type === 'firepit');
+  const b = G.homeBed >= 0 && E[G.homeBed] && E[G.homeBed].st === 1 && !E[G.homeBed].gone ? E[G.homeBed] : (G.homeCamp >= 0 && E[G.homeCamp] && !E[G.homeCamp].gone) ? E[G.homeCamp] : { x: G.spawn[0], y: G.spawn[1] - 9 };   // no camp yet: back to the beach
   P.x = b.x; P.y = b.y + 9; P.kx = P.ky = 0; CAM.x = P.x; CAM.y = P.y; SHD.on = false;
   const n = G.needs; n.stamina = 40; n.warmth = 60; n.hunger = Math.max(n.hunger, 30);
   G.time = 0.28;
@@ -2654,7 +2683,7 @@ function update(dt) {
       else e.fuel = Math.max(e.fuel, 30); if (dd < e.def.warmR * e.def.warmR) G.nearFire = true; if (dd < G.fireD * G.fireD) G.fireD = Math.sqrt(dd);
       if (doEmber && Math.abs(dx) < 140 && Math.abs(dy) < 180) { if (Math.random() < 0.5) burst(e.x, e.y - 3, 1, PC_EMBER); if (Math.random() < 0.15) burst(e.x, e.y - 5, 1, PC_SMOKE); }
       if (e.cook >= 0) { e.ct += dt; if (doEmber && Math.random() < 0.5) burst(e.x, e.y - 6, 1, PC_SMOKE);
-        if (e.ct >= COOK[e.cook].t) { Inv.add(COOK[e.cook].to, 1, e.x, e.y - 6); G.stats.cooked++; XP.gain('craft', 2); e.cook = -1; Say.event('cook'); } }
+        if (e.ct >= COOK[e.cook].t) { Inv.add(COOK[e.cook].to, 1, e.x, e.y - 6); G.stats.cooked++; XP.gain('craft', 2); if (COOK[e.cook].to === 'cookedfish' && !G.known.s_sushi) Say.step('sushi'); else Say.event('cook'); e.cook = -1; } }
     } else if (e.cook >= 0) { const ck = COOK[e.cook]; Inv.add(ck.from, ck.n); if (ck.also) Inv.add(ck.also[0], ck.also[1]); e.cook = -1; }
   }
   if (!G.paused) Needs.update(dt);
@@ -2870,7 +2899,7 @@ function drawEntity(c, e, cx, cy, t) {
     case 'ore': drawSpr(c, rockSpr(e), x, y); break;
     case 'bed':
       if (e.st === 1) drawSpr(c, e.v ? SPR.bedV : SPR.bed, x, y);
-      else if (ACTIONS.bed.can(e)) { const ga = c.globalAlpha; c.globalAlpha = ga * (0.3 + 0.15 * Math.sin(t * 4)); drawSpr(c, e.v ? SPR.bedV : SPR.bed, x, y); c.globalAlpha = ga; }
+      else if ((G.inv.wheat | 0) > 0) { const ga = c.globalAlpha; c.globalAlpha = ga * (ACTIONS.bed.can(e) ? 0.4 + 0.15 * Math.sin(t * 4) : 0.25); drawSpr(c, e.v ? SPR.bedV : SPR.bed, x, y); c.globalAlpha = ga; }
       break;
     case 'firepit': {
       drawSpr(c, SPR.firepit, x, y + 1);
@@ -3617,7 +3646,7 @@ async function boot() {
     WCache.snap = WCache.take();
   }
   const sp = genEntities(); genExtras(sp[0], sp[1]); indexEntities();
-  P.x = sp[0]; P.y = sp[1];
+  P.x = sp[0]; P.y = sp[1]; G.spawn = sp;
   for (let i = 0; i < CLN; i++) { clX[i] = Math.random() * WPX; clY[i] = Math.random() * WPX; clK[i] = i % CLOUDS.length; }
   for (let i = 0; i < MON; i++) { moX[i] = P.x + (Math.random() - 0.5) * 120; moY[i] = P.y + (Math.random() - 0.5) * 200; moS[i] = Math.random(); }
   if (sv && (sv.gen | 0) < 4 && GEN_NX) {   // migrate: indices past the v1 world shift by the extras inserted before them
@@ -3635,12 +3664,13 @@ async function boot() {
     for (const r of recs) restorePlaced(r);
     if (recs.length) { rebuildCover(); indexEntities(); }
     for (const r of (sv.gen >= 2 ? sv.ents : []) || []) { const e = E[r[0]]; if (!e) continue; e.st = r[1]; e.tm = r[2]; e.fuel = r[3]; e.hp = r[4]; }
+    if (recs.length) rebuildCover();   // beds only count once their state is back
     for (const k in G.inv) if (G.inv[k] > 0) Discover.on(k, true);   // items already carried reveal their recipes, silently
   }
   Time.update(0);
   CAM.x = P.x; CAM.y = P.y - 3;
   Post.init(); resize();
-  window.__ts = { Say, CINE, Contact, low: () => [lowW, lowH], textPx: s => text(document.createElement('canvas').getContext('2d'), s, 0, -99, 0), SkyMenu, WCache, hiddenEnt, flatBox, dpr: () => dprUsed, terrAt, isWater, floorAt, rebuildCover, fpBox, FLOOR, wgrid, findStair, carveStair, stairBox, CLIFF0, sc: () => scale, hgt, terr, GWv: GW, LV, CLIFF, RAMP, RELIEF, lvAt, nearCliff, mineRock, text, textW, buildTTFAtlas, TXT, setLang, L, Title, Hint, HINTS, ISLETS: () => ISLETS, Fauna, Weather, MapUI, EXP, Roofs, underRoof, Cards, clearStump, indexEntities, tapTarget, frontSoil, Snack, NEED, PLOT, Farm, Tools, CRAFTS, CROPS, TILL_SPOT, plantSeed, listOf, rowState, Diving, GEN: () => [GEN_N0, GEN_NX], Discover, RPOP, PSPR, getAtlas: () => atlas, SPR, G, P, E, Input, Fishing, Sleep, ACTIONS, BAG, Bag, SHD, CAM, SUN, terrAt, BAGUI, addEnt, Inv, Build, BUILDS, PLACED, FLOOR, covered, save, loadSave, stacks, updateFocus, blocked, RECIPES };
+  window.__ts = { Nudge, BedGhost, isGhost, Backseat, respawnAfterFaint, buildBed, Say, CINE, Contact, low: () => [lowW, lowH], textPx: s => text(document.createElement('canvas').getContext('2d'), s, 0, -99, 0), SkyMenu, WCache, hiddenEnt, flatBox, dpr: () => dprUsed, terrAt, isWater, floorAt, rebuildCover, fpBox, FLOOR, wgrid, findStair, carveStair, stairBox, CLIFF0, sc: () => scale, hgt, terr, GWv: GW, LV, CLIFF, RAMP, RELIEF, lvAt, nearCliff, mineRock, text, textW, buildTTFAtlas, TXT, setLang, L, Title, Hint, HINTS, ISLETS: () => ISLETS, Fauna, Weather, MapUI, EXP, Roofs, underRoof, Cards, clearStump, indexEntities, tapTarget, frontSoil, Snack, NEED, PLOT, Farm, Tools, CRAFTS, CROPS, TILL_SPOT, plantSeed, listOf, rowState, Diving, GEN: () => [GEN_N0, GEN_NX], Discover, RPOP, PSPR, getAtlas: () => atlas, SPR, G, P, E, Input, Fishing, Sleep, ACTIONS, BAG, Bag, SHD, CAM, SUN, terrAt, BAGUI, addEnt, Inv, Build, BUILDS, PLACED, FLOOR, covered, save, loadSave, stacks, updateFocus, blocked, RECIPES };
   let last = performance.now(), dtS = 1 / 60;
   function frame(now) {
     requestAnimationFrame(frame);
