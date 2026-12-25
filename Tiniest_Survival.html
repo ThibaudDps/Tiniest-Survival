@@ -128,9 +128,9 @@ const SAY_RULES = { chatDay: 2, gap: 20, refusGap: 6, refusSame: 25, dusk: 0.33 
    --------------------------------------------------------------------- */
 const STEP_LINES = {
   start:  { fr: ['Haaan… Où suis-je ?||J’avoue,|j’ai passé la cinématique…', 'Ça m’apprendra|à m’endormir sur une bouée.', 'Et c’est reparti|pour un nouveau let’s play !'],
-            en: ['Uuugh… Where am I?||Okay, fine.|I skipped the cutscene…', 'That’ll teach me|to nap on a pool float.', 'And here we go|for another let’s play!'] },   // nouvelle partie ('||' = deux répliques à la suite)
+            en: ['Uuugh… Where am I?||Okay, fine.|I skipped the cutscene…', 'That’ll teach me|to nap on a pool float.', 'And here we go|for another let’s play!'] },   // nouvelle partie ('||' = deux répliques à la suite ; la 3e, seulement s'il y a déjà eu une partie avant)
   hammer: { fr: ['Soit le marteau a une idée,|soit il est hanté.'], en: ['Either that hammer has an idea,|or it’s haunted.'] },   // bois + pierre en poche : la recette du feu arrive
-  noWood: { fr: ['Un feu sans bois, c’est comme|une pizza sans ananas.'], en: ['A fire without wood is like|a pizza without pineapple.'] },            // premier feu posé, mais plus de bois pour l'allumer
+  noWood: { fr: ['Un feu sans bois, c’est comme|une pizza sans ananas.'], en: ['A fire without wood is like|a pizza without pineapple.'] },            // feu éteint touché sans bois
   fire:   { fr: ['Ne pas. Tout. Brûler.', 'Du feu.|L’humanité avance.'], en: ['Must. Not. Burn. Everything.', 'Fire.|Humanity levels up.'] },                  // premier feu allumé
   bench:  { fr: ['Une table sans chaises.|On fera des outils, du coup.', 'Et paf, sans regarder la notice.'], en: ['A table with no chairs.|Tools it is, then.', 'Boom. Didn’t even read|the manual.'] },   // premier établi
   axe:    { fr: ['Rien de personnel, l’arbre.'], en: ['Nothing personal, tree.'] },                                                                            // premier coup de hache
@@ -371,7 +371,7 @@ const ACTIONS = {
   soil: { icon: e => { const a = Farm.act(e); return a === 'sow' ? ITEMS[Farm.seedFor()].icon : a === 'water' ? 'i_bucket' : ITEMS[CROPS[e.v].item].icon; }, can: e => !!Farm.act(e),
           run: e => { const a = Farm.act(e); if (a === 'sow') Farm.sow(e, Farm.seedFor()); else if (a === 'water') Farm.water(e); else if (a === 'harvest') Farm.harvest(e); } },
   cut:  { icon:'i_seed',  can: e => e.st === 0, run: e => cutTall(e) },
-  fire: { icon: e => { const i = cookIndex(e); return i >= 0 ? ITEMS[COOK[i].from].icon : 'i_wood'; }, can: e => cookIndex(e) >= 0 || canFuel(e) || e.fuel <= 0 && !G.stats.firesLit,
+  fire: { icon: e => { const i = cookIndex(e); return i >= 0 ? ITEMS[COOK[i].from].icon : 'i_wood'; }, can: e => cookIndex(e) >= 0 || canFuel(e) || e.fuel <= 0 && !G.known.s_noWood,
           run: e => cookIndex(e) >= 0 ? startCook(e) : canFuel(e) ? fuelFire(e) : (actStart('reach', 0.3), Say.step('noWood')) },
   bed:  { icon: e => e.st ? 'a_sleep' : 'i_ham', can: e => e.st === 1 || (G.known.bed && has(BED_COST)), run: e => e.st ? Sleep.start(e) : buildBed(e) },
   fish: { icon:'i_fish', can: e => true, run: e => Fishing.cast(e) },
@@ -1429,10 +1429,11 @@ const Build = {
     if (this.carry) { const e = this.carry; e.x = this.x; e.y = this.y; e.v = this.v; e.gone = 0; if (e.type === 'stairs') carveStair(e, true); this.carry = null; rebuildCover(); indexEntities(); actStart('reach', 0.35); burst(e.x, e.y - 2, 6, PC_WOOD); Snd.ui('open'); save(); this.stop(); return; }
     for (const k in b.costO) Inv.take(k, b.costO[k]);
     if ((b.ent === 'door' || b.ent === 'window') && this.swap && !this.swap.gone && this.swap.x === this.x && this.swap.y === this.y) { this.swap.gone = 1; Inv.add('wood', 2, this.x, this.y - 4); }   // the wall it replaces
-    if (b.ent === 'bench' && !G.known.s_bench) Say.step('bench'); else if (b.ent !== 'soil') Say.event('build');
+    if (b.ent === 'bench' && !G.known.s_bench) Say.step('bench'); else if (b.ent !== 'soil' && b.ent !== 'firepit') Say.event('build');
     const e = addEnt(b.ent, this.x, this.y, this.v); if (b.ent === 'stairs') carveStair(e, true); if (b.ent === 'soil') { e.planted = 1; if (Tools.has('hoe2')) { e.rich = 1; Tools.wear('hoe2'); goldFx(e.x, e.y - 3, 5); } } else e.built = 1; if (b.ent === 'chest') e.inv = {}; if (b.ent === 'bed') e.st = 1; PLACED.push(e);
     rebuildCover(); indexEntities(); actStart('reach', 0.35); burst(e.x, e.y - 2, 6, b.ent === 'floor' ? PC_WOOD : PC_STONE); burst(e.x, e.y - 1, 4, PC_WOOD);
     if (b.ent !== 'soil') { XP.gain('craft', 3); G.stats.built = (G.stats.built | 0) + 1; } Snd.sfx(b.ent === 'soil' ? 'plant' : 'place');
+    if (b.ent === 'firepit') lightFire(e);
     if (!this.allowed(b)) this.stop(); else this.update(0);
     save();
   },
@@ -1654,7 +1655,8 @@ const Say = { ls: [], n: 0, t: 0, d: 0, cd: {},   // the hero talks: typed out j
   stepUpdate(dt) {
     const q = this.steps[0]; if (!q) return; if ((q.age += dt) > 30) { this.steps.shift(); return; }
     if (this.t > 0 || BAG.open || MapUI.open || Title.open || P.sleeping || G.faint || Contact.on || q.age < 0.5) return;
-    this.steps.shift(); const l = STEP_LINES[q.id][LANG] || STEP_LINES[q.id].fr, a = q.rest || l[(Math.random() * l.length) | 0].split('||');
+    this.steps.shift(); let l = STEP_LINES[q.id][LANG] || STEP_LINES[q.id].fr; if (q.id === 'start' && !PLAYED) l = l.slice(0, 2);
+    const a = q.rest || l[(Math.random() * l.length) | 0].split('||');
     this.line(a[0]); if (a.length > 1) this.steps.unshift({ id: q.id, age: 0, rest: a.slice(1) }); this.lastAt = G.clock;
   },
   nightfall() {   // first evening without a bed
@@ -1664,7 +1666,8 @@ const Say = { ls: [], n: 0, t: 0, d: 0, cd: {},   // the hero talks: typed out j
   watch(dt) {   // situations the world brings, checked a few times a second
     this.wt = (this.wt || 0) - dt; if (this.wt > 0) return; this.wt = 0.5;
     if (G.faint || BAG.open) return; const n = G.needs, nt = Time.night();
-    if (G.fresh && !Title.open) this.step('start');
+    if ((G.fresh || !G.stats.moved) && !Title.open) this.step('start');
+    if (!this.marked && !Title.open && G.stats.moved && G.clock > 30) { this.marked = 1; try { localStorage.setItem(PLAYED_KEY, '1'); } catch (e) { } }
     this.nightfall();
     if (this.pNight < 0.5 && nt >= 0.5) this.event('night'); this.pNight = nt;
     if (!this.pRain && Weather.target > 0) this.event('rain'); this.pRain = Weather.target > 0;
@@ -2298,8 +2301,9 @@ function cookIndex(e) {
   return -1;
 }
 function startCook(e) { const i = cookIndex(e); if (i < 0) return; Inv.take(COOK[i].from, COOK[i].n); if (COOK[i].also) Inv.take(COOK[i].also[0], COOK[i].also[1]); e.cook = i; e.ct = 0; actStart('reach', 0.3); }
-function fuelFire(e) {
-  Inv.take('wood', 1); const was = e.fuel > 0; e.fuel = Math.min(e.def.fuelMax, e.fuel + e.def.fuelPer); actStart('reach', 0.3);
+function fuelFire(e) { Inv.take('wood', 1); lightFire(e); }
+function lightFire(e) {   // also called when a campfire is built: it's born lit, its wood is in the recipe
+  const was = e.fuel > 0; e.fuel = Math.min(e.def.fuelMax, e.fuel + e.def.fuelPer); actStart('reach', 0.3);
   burst(e.x, e.y - 2, 6, PC_EMBER); if (!was) { G.stats.firesLit++; Camps.discover(e); Discover.learn('bench'); if (G.stats.firesLit === 1) { Contact.fire(); Say.step('fire'); } } if (G.stats.firesLit > 1) { if (Time.night() > 0.3 && (G.time > 0.6 || G.time < 0.2) && PLACED.some(q => q.type === 'bed' && q.st === 1 && !q.gone)) Say.event('fireBed'); Say.event('fire'); }
 }
 function isGhost(e) { return e.type === 'bed' && e.st === 0; }
@@ -2568,7 +2572,8 @@ const FXM = [{ band: 0.62, blur: 0, fall: 0.2, n: 2 }, { band: 0.62, blur: 0.008
 let FX = (() => { try { const v = localStorage.getItem('tiniest-fx'); if (v !== null) return clamp(+v | 0, 0, 2); } catch (e) { } return 1; })();
 function setFx(m) { FX = m; const q = FXM[m]; CFG.BAND = q.band; CFG.BLUR_MAX = q.blur; CFG.FALLOFF = q.fall; try { localStorage.setItem('tiniest-fx', m); } catch (e) { } }
 function setLang(l) { LANG = l; try { localStorage.setItem('tiniest-lang', l); } catch (e) { } }
-const SLOT_KEY = 'tiniest-survival-slot';
+const SLOT_KEY = 'tiniest-survival-slot', PLAYED_KEY = 'tiniest-played';
+let PLAYED = false;   // was there a game on this device before this one? (survives new builds)
 function slotKey(n) { return 'tiniest-survival-v8' + (n ? '-s' + n : ''); }
 const Title = {
   open: false, t: 0, info: [],
@@ -3632,6 +3637,7 @@ async function boot() {
   await idle();
   const qs = new URLSearchParams(location.search), urlSeed = qs.get('seed');
   try { G.slot = Math.min(2, Math.max(0, +(localStorage.getItem(SLOT_KEY) || 0) | 0)); } catch (e) { G.slot = 0; } CFG.SAVE_KEY = slotKey(G.slot);
+  try { PLAYED = !!localStorage.getItem(PLAYED_KEY) || [0, 1, 2].some(n => { const s = JSON.parse(localStorage.getItem(slotKey(n)) || 'null'); return !!(s && s.stats && s.stats.moved); }); } catch (e) { }   // before loadSave: it may wipe an old build's save
   let sv = qs.has('reset') ? null : loadSave();
   if (urlSeed !== null && sv && sv.seed !== (parseInt(urlSeed, 10) | 0)) sv = null;
   SEED = sv ? sv.seed : (urlSeed !== null ? parseInt(urlSeed, 10) | 0 : (Math.random() * 1e9) | 0);

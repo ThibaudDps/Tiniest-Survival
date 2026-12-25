@@ -45,7 +45,8 @@ Récolter → fabriquer → construire → cultiver / pêcher / cuisiner → exp
 ### 5.1 bis Premier feu ✅
 - **Aucun feu ni lit dans la nature.** La première étape du jeu est de fabriquer son feu.
 - Dès que le sac contient de quoi le faire (2 bois, 3 pierres), la recette sort du marteau, qui pulse, et le héros parle du marteau.
-- Le premier feu allumé révèle l'établi.
+- Un feu fabriqué **s'allume dès qu'il est posé**, sans bois en plus. Éteint, il se rallume avec 1 bois.
+- Le premier feu révèle l'établi.
 - Tant qu'il n'y a pas de lit, un **lit fantôme** apparaît à côté du feu dès qu'il y a du blé dans le sac. Le toucher avec 3 blés et 2 bois le construit.
 - Pas de feu sous un toit. Un abri réchauffe comme en plein jour et protège de la pluie.
 

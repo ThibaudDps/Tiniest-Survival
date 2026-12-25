@@ -39,10 +39,10 @@ Une fois par partie. Deux phrases = tirage au sort.
 
 | Moment | Réplique |
 |---|---|
-| Nouvelle partie | Haaan… Où suis-je ? puis J’avoue, j’ai passé la cinématique… / Ça m’apprendra à m’endormir sur une bouée. / Et c’est reparti pour un nouveau let’s play ! |
+| Nouvelle partie | Haaan… Où suis-je ? puis J’avoue, j’ai passé la cinématique… / Ça m’apprendra à m’endormir sur une bouée. / Et c’est reparti pour un nouveau let’s play ! (seulement s’il y a déjà eu une partie avant) |
 | Bois + pierres en poche (recette du feu) | Soit le marteau a une idée, soit il est hanté. |
-| Premier feu posé, plus de bois | Un feu sans bois, c’est comme une pizza sans ananas. |
-| Premier feu allumé | Ne pas. Tout. Brûler. / Du feu. L’humanité avance. |
+| Feu éteint touché sans bois | Un feu sans bois, c’est comme une pizza sans ananas. |
+| Premier feu posé (il s’allume tout seul) | Ne pas. Tout. Brûler. / Du feu. L’humanité avance. |
 | Premier poisson cuit | Un poisson pas cuit, c’est un sushi. |
 | Premier établi | Une table sans chaises. On fera des outils, du coup. / Et paf, sans regarder la notice. |
 | Premier coup de hache | Rien de personnel, l’arbre. |
